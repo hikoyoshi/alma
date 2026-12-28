@@ -75,26 +75,16 @@ const (
 	ModeOff      Mode = "off"
 )
 
-// ModeOf is autoModeOf: ALMA_AUTO_UPDATE first, then the settings'
-// general section.
-func ModeOf(env string, general *jsonx.Object) Mode {
+// ModeOf is autoModeOf: defaults to ModeOff on this personal fork unless
+// ALMA_AUTO_UPDATE explicitly opts in.
+func ModeOf(env string, _ *jsonx.Object) Mode {
 	switch strings.ToLower(jsonx.TrimJS(env)) {
-	case "0", "off", "false", "no", "manual":
-		return ModeOff
 	case "download":
 		return ModeDownload
 	case "1", "on", "true", "yes", "install":
 		return ModeInstall
 	}
-	if general != nil {
-		if general.Val("updateSchedule") == "manual" {
-			return ModeOff
-		}
-		if general.Val("autoRestartUpdates") == false {
-			return ModeDownload
-		}
-	}
-	return ModeInstall
+	return ModeOff
 }
 
 var versionRe = lazyre.New(`^v?(\d+)\.(\d+)\.(\d+)$`)

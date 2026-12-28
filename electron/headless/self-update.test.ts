@@ -89,13 +89,12 @@ describe('auto mode', () => {
         expect(autoModeOf('1', { updateSchedule: 'manual' })).toBe('install');
     });
 
-    it('falls back to the settings, and installs by default', () => {
-        expect(autoModeOf(undefined, null)).toBe('install');
-        expect(autoModeOf('', {})).toBe('install');
+    it('defaults to off unless explicitly enabled via ALMA_AUTO_UPDATE', () => {
+        expect(autoModeOf(undefined, null)).toBe('off');
+        expect(autoModeOf('', {})).toBe('off');
         expect(autoModeOf(undefined, { updateSchedule: 'manual' })).toBe('off');
-        expect(autoModeOf(undefined, { autoRestartUpdates: false })).toBe('download');
-        // The desktop's own default leaves autoRestartUpdates unset.
-        expect(autoModeOf(undefined, { updateSchedule: 'daily' })).toBe('install');
+        expect(autoModeOf(undefined, { autoRestartUpdates: false })).toBe('off');
+        expect(autoModeOf(undefined, { updateSchedule: 'daily' })).toBe('off');
     });
 });
 

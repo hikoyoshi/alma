@@ -59,15 +59,12 @@ const FEED_WAIT_MS = 10_000;
 
 export type AutoMode = 'install' | 'download' | 'off';
 
-/** What ALMA_AUTO_UPDATE (env) and the settings' general section ask for. */
-export function autoModeOf(env: string | undefined, general?: Record<string, unknown> | null): AutoMode {
+/** What ALMA_AUTO_UPDATE (env) asks for; defaults to 'off' on this personal fork. */
+export function autoModeOf(env: string | undefined, _general?: Record<string, unknown> | null): AutoMode {
     const e = (env ?? '').trim().toLowerCase();
-    if (['0', 'off', 'false', 'no', 'manual'].includes(e)) return 'off';
     if (e === 'download') return 'download';
     if (['1', 'on', 'true', 'yes', 'install'].includes(e)) return 'install';
-    if (general?.updateSchedule === 'manual') return 'off';
-    if (general?.autoRestartUpdates === false) return 'download';
-    return 'install';
+    return 'off';
 }
 
 /** X.Y.Z (a leading v allowed) as numbers; null for anything else. */

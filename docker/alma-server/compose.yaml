@@ -13,6 +13,7 @@ services:
     restart: unless-stopped
     environment:
       ALMA_TOOL_APPROVAL: auto # ask: approve tools from the web UI or the phone
+      ALMA_AUTO_UPDATE: "0"
     volumes:
       - alma:/home/alma
 

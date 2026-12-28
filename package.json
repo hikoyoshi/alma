@@ -44,8 +44,7 @@
     "websearch:beijing": "tsx electron/tools/webSearch.integration.ts",
     "prepare": "husky",
     "build:web": "cd desktop-native && go run ./cmd/almapack -web-only build/web",
-    "package:server": "tsx scripts/build-server-package.ts",
-    "verify:release": "tsx scripts/verify-release-feed.ts"
+    "package:server": "tsx scripts/build-server-package.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

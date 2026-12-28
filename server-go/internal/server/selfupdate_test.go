@@ -11,7 +11,8 @@ func TestSelfUpdatingFromLauncherEnv(t *testing.T) {
 		want bool
 	}{
 		{nil, false},
-		{[]string{"ALMA_SERVER_VERSIONS=/d/server/versions"}, true},
+		{[]string{"ALMA_SERVER_VERSIONS=/d/server/versions"}, false},
+		{[]string{"ALMA_SERVER_VERSIONS=/d/server/versions", "ALMA_AUTO_UPDATE=1"}, true},
 		{[]string{"ALMA_SERVER_VERSIONS=/d/server/versions", "ALMA_AUTO_UPDATE=download"}, true},
 		{[]string{"ALMA_SERVER_VERSIONS=/d/server/versions", "ALMA_AUTO_UPDATE=0"}, false},
 		{[]string{"ALMA_SERVER_VERSIONS=/d/server/versions", "ALMA_AUTO_UPDATE= Off "}, false},
