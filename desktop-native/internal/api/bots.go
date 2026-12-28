@@ -57,13 +57,15 @@ type BotProfile struct {
 	DailyBudgetUsd  *float64             `json:"dailyBudgetUsd,omitempty"`
 	SpentTodayUsd   float64              `json:"spentTodayUsd,omitempty"`
 	Proactive       bool                 `json:"proactive"`
+	Runtime         string               `json:"runtime,omitempty"`
+	RuntimeConfig   map[string]any       `json:"runtimeConfig,omitempty"`
 	Enabled         bool                 `json:"enabled"`
 	Soul            string               `json:"soul,omitempty"`
 	Groups          []BotGroupMembership `json:"groups,omitempty"`
 	Channels        []BotChannelBinding  `json:"channels,omitempty"`
 }
 
-// BotChannelBinding is a chat (Telegram/Discord/Feishu/Lark/WeChat) that
+// BotChannelBinding is a chat (Telegram/Discord) that
 // belongs to a bot: its messages continue the bot's DM thread.
 type BotChannelBinding struct {
 	Platform string `json:"platform"`
@@ -74,13 +76,15 @@ type BotChannelBinding struct {
 
 // BotTemplate is a managed-agent-derived starter template for creating a bot.
 type BotTemplate struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Slug        string `json:"slug"`
-	Avatar      string `json:"avatar"`
-	Color       string `json:"color"`
-	Description string `json:"description"`
-	Model       string `json:"model,omitempty"`
+	ID            string         `json:"id"`
+	Name          string         `json:"name"`
+	Slug          string         `json:"slug"`
+	Avatar        string         `json:"avatar"`
+	Color         string         `json:"color"`
+	Description   string         `json:"description"`
+	Model         string         `json:"model,omitempty"`
+	Runtime       string         `json:"runtime,omitempty"`
+	RuntimeConfig map[string]any `json:"runtimeConfig,omitempty"`
 }
 
 // BotProposal is a bot-initiated suggestion to create a new persistent bot.

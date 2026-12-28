@@ -1101,6 +1101,16 @@ func parseUpdateBot(m map[string]any) UpdateBotInput {
 	if v, ok := m["enabled"].(bool); ok {
 		in.Enabled = &v
 	}
+	if v, ok := m["runtime"].(string); ok {
+		in.Runtime = &v
+	}
+	if raw, exists := m["runtimeConfig"]; exists {
+		if raw == nil {
+			in.ClearRuntimeConfig = true
+		} else if rm, ok := raw.(map[string]any); ok {
+			in.RuntimeConfig = rm
+		}
+	}
 	return in
 }
 

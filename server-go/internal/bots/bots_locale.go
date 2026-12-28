@@ -30,10 +30,15 @@ var templateTranslations = map[string]map[string]templateCopy{
 			Description: "把目标拆成需求、上线切片和可交付的交接。",
 			Role:        "把模糊的目标拆成清晰的需求、范围边界、验收标准和上线切片，让多 Bot 计划始终对齐用户价值。",
 		},
+		"pi-agent": {
+			Name:        "Pi 助理",
+			Description: "直接以 pi CLI 接入同一個聊天室或 Bot 房間，執行本機檔案、終端與自動化任務。",
+			Role:        "直接透過 pi CLI 在目前聊天室或 Bot 房間中運作，負責執行本機檔案處理、終端指令、自動化與開發任務，並將結果簡潔回報到同一個對話中。",
+		},
 		"developer": {
 			Name:        "开发者",
 			Description: "落地改动、验证改动，并控制技术债。",
-			Role:        "评估可行性，编写清晰的设计和代码，把改仓库/构建的活交给 herdr，并彻底验证各种边界情况。",
+			Role:        "评估可行性，编写清晰的设计和代码，在同房间与 @pi 协作完成仓库修改与构建，并彻底验证各种边界情况。",
 		},
 		"researcher": {
 			Name:        "研究员",

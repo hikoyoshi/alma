@@ -113,15 +113,23 @@ func EnsureTables(ctx context.Context, db *sql.DB) error {
 			return err
 		}
 	}
-	// The order a person arranged the bots in (OrderBots). Alma's own
-	// migrations add the same column; whoever comes first wins.
-	var has int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('bots') WHERE name = 'sort_order'`).Scan(&has); err != nil {
-		return err
-	}
-	if has == 0 {
-		if _, err := db.ExecContext(ctx, `ALTER TABLE bots ADD COLUMN sort_order INTEGER`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+	// Auto-migrate newer columns onto existing bots tables.
+	for _, col := range []struct {
+		name string
+		ddl  string
+	}{
+		{"sort_order", `ALTER TABLE bots ADD COLUMN sort_order INTEGER`},
+		{"runtime", `ALTER TABLE bots ADD COLUMN runtime TEXT NOT NULL DEFAULT 'llm'`},
+		{"runtime_config", `ALTER TABLE bots ADD COLUMN runtime_config TEXT`},
+	} {
+		var has int
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('bots') WHERE name = ?`, col.name).Scan(&has); err != nil {
 			return err
+		}
+		if has == 0 {
+			if _, err := db.ExecContext(ctx, col.ddl); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+				return err
+			}
 		}
 	}
 	// A group chat has no lead. Group rooms made by 0.4.2855 got one anyway.

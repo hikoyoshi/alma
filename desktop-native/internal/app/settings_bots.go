@@ -29,6 +29,10 @@ type botsSettingsState struct {
 	editDesc      string
 	editModel     string
 	editBudget    string
+	editRuntime   string
+	editPiCwd     string
+	editPiBinary  string
+	editPiModel   string
 	editEnabled   bool
 	editProactive bool
 	soulDraft     string
@@ -117,12 +121,17 @@ func (a *App) botsSettingsSyncSelected(st *botsSettingsState) {
 
 // botEdit is what the editor's fields hold, Save Profile's part of them.
 type botEdit struct {
-	name, avatar, color, desc, model, budget string
-	enabled, proactive                       bool
+	name, avatar, color, desc, model, budget     string
+	runtime, piCwd, piBinary, piModel            string
+	enabled, proactive                           bool
 }
 
 func botEditOf(b *api.BotProfile) botEdit {
-	e := botEdit{name: b.Name, color: b.Color, desc: b.Description, enabled: b.Enabled, proactive: b.Proactive}
+	rt := strings.TrimSpace(b.Runtime)
+	if rt != "pi" {
+		rt = "llm"
+	}
+	e := botEdit{name: b.Name, color: b.Color, desc: b.Description, runtime: rt, enabled: b.Enabled, proactive: b.Proactive}
 	if b.Avatar != nil {
 		e.avatar = *b.Avatar
 	}
@@ -132,17 +141,28 @@ func botEditOf(b *api.BotProfile) botEdit {
 	if b.DailyBudgetUsd != nil {
 		e.budget = d6BudgetString(b.DailyBudgetUsd)
 	}
+	if b.RuntimeConfig != nil {
+		e.piCwd, _ = b.RuntimeConfig["cwd"].(string)
+		e.piBinary, _ = b.RuntimeConfig["binary"].(string)
+		e.piModel, _ = b.RuntimeConfig["model"].(string)
+	}
 	return e
 }
 
 func (st *botsSettingsState) edit() botEdit {
 	return botEdit{name: st.editName, avatar: st.editAvatar, color: st.editColor, desc: st.editDesc,
-		model: st.editModel, budget: st.editBudget, enabled: st.editEnabled, proactive: st.editProactive}
+		model: st.editModel, budget: st.editBudget,
+		runtime: st.editRuntime, piCwd: st.editPiCwd, piBinary: st.editPiBinary, piModel: st.editPiModel,
+		enabled: st.editEnabled, proactive: st.editProactive}
 }
 
 func (st *botsSettingsState) fill(e botEdit) {
 	st.editName, st.editAvatar, st.editColor, st.editDesc = e.name, e.avatar, e.color, e.desc
 	st.editModel, st.editBudget = e.model, e.budget
+	st.editRuntime, st.editPiCwd, st.editPiBinary, st.editPiModel = e.runtime, e.piCwd, e.piBinary, e.piModel
+	if st.editRuntime != "pi" {
+		st.editRuntime = "llm"
+	}
 	st.editEnabled, st.editProactive = e.enabled, e.proactive
 	st.editPicker.syncedFor = ""
 }
@@ -198,6 +218,10 @@ func (a *App) settingsBots(c *ui.Context, p *theme.Palette) {
 		modelOpts = append(modelOpts, selOpt{value: m.ProviderID + ":" + m.ID, label: lbl})
 	}
 	st.editModel = botsQualifyModel(a.models, st.editModel)
+	runtimeOpts := []selOpt{
+		{value: "llm", label: T("settings.bots.runtimeLLM", "Built-in LLM")},
+		{value: "pi", label: T("settings.bots.runtimePi", "Pi Agent (CLI)")},
+	}
 
 	page.Children(func() {
 		a.botsFailureCard(c, p) // server_problem.go
@@ -271,6 +295,9 @@ func (a *App) settingsBots(c *ui.Context, p *theme.Palette) {
 						botAvatarLive(c.Key("av"), p, b.Avatar, b.Color, b.Slug, 30, a.botMoodOf(&b), "set", true)
 						ui.Column(c).Grow(1).MinWidth(0).Gap(1.5).Children(func() {
 							lbl := b.Name + "  @" + b.Slug
+							if b.Runtime == "pi" {
+								lbl += "  [pi]"
+							}
 							if b.IsDefault {
 								lbl += "  " + T("settings.bots.badgeDefault", "(Default)")
 							}
@@ -412,15 +439,42 @@ func (a *App) settingsBots(c *ui.Context, p *theme.Palette) {
 						g3ShellInput(c.Key("ed-desc"), p, &st.editDesc, T("settings.bots.description", "Description")).Grow(1).MinWidth(180)
 					})
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-						ui.Text(c, T("settings.bots.model", "Model:")).FontSize(textXs).TextColor(p.MutedForeground)
+						ui.Text(c, T("settings.bots.runtime", "Runtime:")).FontSize(textXs).TextColor(p.MutedForeground)
 						ui.Column(c).Width(180).Children(func() {
-							if v, ok := a.sw.sSelect(c, p, "bot-model-"+selBot.ID, st.editModel, modelOpts); ok {
-								st.editModel = v
+							rtVal := st.editRuntime
+							if rtVal != "pi" {
+								rtVal = "llm"
+							}
+							if v, ok := a.sw.sSelect(c, p, "bot-runtime-"+selBot.ID, rtVal, runtimeOpts); ok {
+								st.editRuntime = v
 							}
 						})
-						ui.Text(c, T("settings.bots.dailyBudget", "Daily $:")).FontSize(textXs).TextColor(p.MutedForeground).Margin(0, 0, 0, 6)
-						g3ShellInput(c.Key("ed-budget"), p, &st.editBudget, T("settings.bots.noLimit", "No limit")).Width(92)
 					})
+					if st.editRuntime == "pi" {
+						ui.Column(c).Gap(6).Children(func() {
+							ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+								ui.Text(c, T("settings.bots.piCwd", "Work dir:")).FontSize(textXs).TextColor(p.MutedForeground)
+								g3ShellInput(c.Key("ed-pi-cwd"), p, &st.editPiCwd, T("settings.bots.piCwdPlaceholder", "Working directory (default: workspace)")).Grow(1).MinWidth(200)
+							})
+							ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+								ui.Text(c, T("settings.bots.piBinary", "Pi CLI:")).FontSize(textXs).TextColor(p.MutedForeground)
+								g3ShellInput(c.Key("ed-pi-bin"), p, &st.editPiBinary, "pi").Width(140)
+								ui.Text(c, T("settings.bots.piModel", "Pi model:")).FontSize(textXs).TextColor(p.MutedForeground).Margin(0, 0, 0, 6)
+								g3ShellInput(c.Key("ed-pi-model"), p, &st.editPiModel, T("settings.bots.piModelPlaceholder", "Optional (e.g. anthropic/claude-sonnet-4-5)")).Grow(1).MinWidth(180)
+							})
+						})
+					} else {
+						ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+							ui.Text(c, T("settings.bots.model", "Model:")).FontSize(textXs).TextColor(p.MutedForeground)
+							ui.Column(c).Width(180).Children(func() {
+								if v, ok := a.sw.sSelect(c, p, "bot-model-"+selBot.ID, st.editModel, modelOpts); ok {
+									st.editModel = v
+								}
+							})
+							ui.Text(c, T("settings.bots.dailyBudget", "Daily $:")).FontSize(textXs).TextColor(p.MutedForeground).Margin(0, 0, 0, 6)
+							g3ShellInput(c.Key("ed-budget"), p, &st.editBudget, T("settings.bots.noLimit", "No limit")).Width(92)
+						})
+					}
 
 					if d6SwitchRow(c.Key("ed-enabled"), p, T("settings.bots.enabled", "Enabled"), T("settings.bots.enabledHint", "Disabled bots do not answer mentions or join rooms."), st.editEnabled) {
 						st.editEnabled = !st.editEnabled
@@ -938,13 +992,35 @@ func (a *App) botsSaveProfile(st *botsSettingsState, botID string) {
 	if a.client == nil {
 		return
 	}
+	rt := strings.TrimSpace(st.editRuntime)
+	if rt != "pi" {
+		rt = "llm"
+	}
 	patch := map[string]any{
 		"name":        strings.TrimSpace(st.editName),
 		"avatar":      strings.TrimSpace(st.editAvatar),
 		"color":       strings.TrimSpace(st.editColor),
 		"description": strings.TrimSpace(st.editDesc),
+		"runtime":     rt,
 		"enabled":     st.editEnabled,
 		"proactive":   st.editProactive,
+	}
+	if rt == "pi" {
+		cfg := map[string]any{}
+		if v := strings.TrimSpace(st.editPiCwd); v != "" {
+			cfg["cwd"] = v
+		}
+		if v := strings.TrimSpace(st.editPiBinary); v != "" {
+			cfg["binary"] = v
+		}
+		if v := strings.TrimSpace(st.editPiModel); v != "" {
+			cfg["model"] = v
+		}
+		if len(cfg) == 0 {
+			patch["runtimeConfig"] = nil
+		} else {
+			patch["runtimeConfig"] = cfg
+		}
 	}
 	if strings.TrimSpace(st.editModel) == "" {
 		patch["model"] = nil

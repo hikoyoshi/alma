@@ -803,12 +803,15 @@ func (s *Server) handleBotRoomSend(msg []byte) bool {
 		return false
 	}
 	if f.Type == "stop_generation" {
-		// Stop in a room stops every member thinking in its lane; the frame
-		// still goes on, for a turn on the room thread itself and the reset.
+		// Stop in a room stops every member thinking in its lane; also stop any
+		// direct pi-runtime turn running on this thread (e.g. a pi Bot DM).
 		if s.Bots.IsRoom(context.Background(), f.Data.ThreadID) {
 			if n := s.Bots.StopRoom(f.Data.ThreadID); n > 0 {
 				log.Printf("[Room] stop in %s: stopped %d thinking bot(s)", f.Data.ThreadID, n)
 			}
+		}
+		if s.PiRuntime != nil && s.PiRuntime.Stop(f.Data.ThreadID) {
+			return true
 		}
 		return false
 	}
@@ -836,6 +839,9 @@ func (s *Server) handleBotRoomSend(msg []byte) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if !s.Bots.IsRoom(ctx, f.Data.ThreadID) {
+		if dmBot, _ := s.Bots.Registry.GetBotByDMThread(ctx, f.Data.ThreadID); dmBot != nil && dmBot.Runtime == bots.RuntimePi {
+			return s.handlePiBotDMSend(ctx, dmBot, f.Data.ThreadID, f.Data.UserMessage, f.Data.UserMessageMetadata, msg)
+		}
 		return false
 	}
 	// Persist the composer's selected model onto the room thread so bots without
@@ -1008,10 +1014,16 @@ func (h *serverBotHost) DefaultModel(ctx context.Context) string {
 }
 
 func (h *serverBotHost) IsGenerating(threadID string) bool {
+	if h.s.PiRuntime != nil && h.s.PiRuntime.IsGenerating(threadID) {
+		return true
+	}
 	return h.s.Threads != nil && h.s.Threads.Busy(threadID)
 }
 
 func (h *serverBotHost) StopGeneration(threadID string) {
+	if h.s.PiRuntime != nil {
+		h.s.PiRuntime.Stop(threadID)
+	}
 	if h.s.Threads != nil {
 		h.s.Threads.Stop(threadID)
 	}
@@ -1028,6 +1040,11 @@ func botLaneUserMessage(opts bots.StartBotTurnOpts) *jsonx.Object {
 }
 
 func (h *serverBotHost) StartBotTurn(ctx context.Context, opts bots.StartBotTurnOpts) error {
+	if h.s.Bots != nil && opts.BotID != "" {
+		if bot, _ := h.s.Bots.Registry.GetBot(ctx, opts.BotID); bot != nil && bot.Runtime == bots.RuntimePi {
+			return h.s.startPiBotRoomTurn(ctx, bot, opts)
+		}
+	}
 	if h.s.Threads == nil {
 		return fmt.Errorf("threads service unavailable")
 	}

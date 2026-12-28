@@ -74,8 +74,22 @@ type GroupTargetView struct {
 	ThreadID   string `json:"threadId,omitempty"`
 }
 
+// Supported Bot execution runtimes.
+const (
+	RuntimeLLM = "llm"
+	RuntimePi  = "pi"
+)
+
+// NormalizeRuntime coerces unknown/empty runtimes to RuntimeLLM.
+func NormalizeRuntime(raw string) string {
+	if strings.EqualFold(strings.TrimSpace(raw), RuntimePi) {
+		return RuntimePi
+	}
+	return RuntimeLLM
+}
+
 // BotProfile is a persistent personal bot with its own SOUL, isolated memory,
-// model/workspace overrides, daily budget, and group memberships.
+// model/workspace overrides, daily budget, runtime backend, and group memberships.
 type BotProfile struct {
 	ID              string               `json:"id"`
 	Slug            string               `json:"slug"`
@@ -95,6 +109,8 @@ type BotProfile struct {
 	Proactive       bool                 `json:"proactive"`
 	Routing         map[string]any       `json:"routing,omitempty"`
 	ChannelConfig   map[string]any       `json:"channelConfig,omitempty"`
+	Runtime         string               `json:"runtime"`
+	RuntimeConfig   map[string]any       `json:"runtimeConfig,omitempty"`
 	Enabled         bool                 `json:"enabled"`
 	CreatedAt       string               `json:"createdAt"`
 	UpdatedAt       string               `json:"updatedAt"`
@@ -107,15 +123,17 @@ type BotProfile struct {
 
 // BotTemplate is a one-click starter template for creating a specialist bot.
 type BotTemplate struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	Slug            string `json:"slug"`
-	Avatar          string `json:"avatar"`
-	Color           string `json:"color"`
-	Description     string `json:"description"`
-	Model           string `json:"model,omitempty"`
-	ReasoningEffort string `json:"reasoningEffort,omitempty"`
-	Soul            string `json:"soul"`
+	ID              string         `json:"id"`
+	Name            string         `json:"name"`
+	Slug            string         `json:"slug"`
+	Avatar          string         `json:"avatar"`
+	Color           string         `json:"color"`
+	Description     string         `json:"description"`
+	Model           string         `json:"model,omitempty"`
+	ReasoningEffort string         `json:"reasoningEffort,omitempty"`
+	Soul            string         `json:"soul"`
+	Runtime         string         `json:"runtime,omitempty"`
+	RuntimeConfig   map[string]any `json:"runtimeConfig,omitempty"`
 }
 
 // CreateBotInput creates a persistent bot.
@@ -136,6 +154,8 @@ type CreateBotInput struct {
 	Proactive       *bool             `json:"proactive,omitempty"`
 	Routing         map[string]any    `json:"routing,omitempty"`
 	ChannelConfig   map[string]any    `json:"channelConfig,omitempty"`
+	Runtime         string            `json:"runtime,omitempty"`
+	RuntimeConfig   map[string]any    `json:"runtimeConfig,omitempty"`
 	Enabled         *bool             `json:"enabled,omitempty"`
 }
 
@@ -161,6 +181,9 @@ type UpdateBotInput struct {
 	DailyBudgetUsd     *float64
 	ClearDailyBudget   bool
 	Proactive          *bool
+	Runtime            *string
+	RuntimeConfig      map[string]any
+	ClearRuntimeConfig bool
 	Enabled            *bool
 }
 
@@ -350,9 +373,15 @@ var defaultTemplates = []BotTemplate{
 		Soul:        starterSoul("Product Manager", "Breaks ambiguous goals into crisp requirements, scope boundaries, acceptance criteria, and rollout slices. Keeps multi-bot plans aligned with user value."),
 	},
 	{
+		ID: "pi-agent", Name: "Pi Agent", Slug: "pi", Avatar: "f:orb:keen", Color: "#447478",
+		Description: "Direct pi CLI agent running inside your Bot Room or DM (files, shell, automation).",
+		Soul:        starterSoul("Pi Agent", "Runs directly via the pi CLI inside this shared Bot Room or DM. Executes local shell, file, browser, and coding tasks and reports concise results back to the same conversation."),
+		Runtime:     RuntimePi,
+	},
+	{
 		ID: "developer", Name: "Developer", Slug: "developer", Avatar: "f:squircle:focus", Color: "#527966",
 		Description: "Implements changes, validates them, and keeps technical debt contained.",
-		Soul:        starterSoul("Developer", "Evaluates feasibility, writes clean designs and code, delegates repo edits/builds to herdr, and verifies edge cases thoroughly."),
+		Soul:        starterSoul("Developer", "Evaluates feasibility, writes clean designs and code, collaborates with @pi in the same room for repo edits and builds, and verifies edge cases thoroughly."),
 	},
 	{
 		ID: "researcher", Name: "Researcher", Slug: "researcher", Avatar: "f:egg:keen", Color: "#735f84",
@@ -568,7 +597,7 @@ func (r *Registry) ListBots(ctx context.Context, includeDisabled bool) ([]BotPro
 	if _, err := r.EnsureDefaultBot(ctx, ""); err != nil {
 		return nil, err
 	}
-	q := `SELECT id, slug, name, avatar, color, description, is_default, soul_path, dm_thread_id, model, reasoning_effort, workspace_id, skill_ids, permissions, daily_budget_usd, proactive, routing, channel_config, enabled, created_at, updated_at FROM bots`
+	q := `SELECT id, slug, name, avatar, color, description, is_default, soul_path, dm_thread_id, model, reasoning_effort, workspace_id, skill_ids, permissions, daily_budget_usd, proactive, routing, channel_config, enabled, COALESCE(runtime, 'llm'), runtime_config, created_at, updated_at FROM bots`
 	if !includeDisabled {
 		q += ` WHERE enabled = 1`
 	}
@@ -700,7 +729,8 @@ func (r *Registry) getBotRaw(ctx context.Context, db *sql.DB, idOrSlug string) (
 	row := db.QueryRowContext(ctx, `
 		SELECT id, slug, name, avatar, color, description, is_default, soul_path, dm_thread_id,
 		       model, reasoning_effort, workspace_id, skill_ids, permissions, daily_budget_usd,
-		       proactive, routing, channel_config, enabled, created_at, updated_at
+		       proactive, routing, channel_config, enabled,
+		       COALESCE(runtime, 'llm'), runtime_config, created_at, updated_at
 		FROM bots
 		WHERE id = ? OR lower(slug) = lower(?)
 		LIMIT 1`, idOrSlug, idOrSlug)
@@ -723,7 +753,8 @@ func (r *Registry) GetBotByDMThread(ctx context.Context, threadID string) (*BotP
 	row := db.QueryRowContext(ctx, `
 		SELECT id, slug, name, avatar, color, description, is_default, soul_path, dm_thread_id,
 		       model, reasoning_effort, workspace_id, skill_ids, permissions, daily_budget_usd,
-		       proactive, routing, channel_config, enabled, created_at, updated_at
+		       proactive, routing, channel_config, enabled,
+		       COALESCE(runtime, 'llm'), runtime_config, created_at, updated_at
 		FROM bots
 		WHERE dm_thread_id = ?
 		LIMIT 1`, threadID)
@@ -740,19 +771,20 @@ type scanner interface {
 
 func (r *Registry) scanBot(s scanner) (*BotProfile, error) {
 	var b BotProfile
-	var avatar, dm, model, effort, ws, skillRaw, permRaw, routingRaw, chanRaw sql.NullString
+	var avatar, dm, model, effort, ws, skillRaw, permRaw, routingRaw, chanRaw, runtimeRaw, runtimeCfgRaw sql.NullString
 	var budget sql.NullFloat64
 	var isDef, proact, enabled int
 	if err := s.Scan(
 		&b.ID, &b.Slug, &b.Name, &avatar, &b.Color, &b.Description, &isDef, &b.SoulPath,
 		&dm, &model, &effort, &ws, &skillRaw, &permRaw, &budget,
-		&proact, &routingRaw, &chanRaw, &enabled, &b.CreatedAt, &b.UpdatedAt,
+		&proact, &routingRaw, &chanRaw, &enabled, &runtimeRaw, &runtimeCfgRaw, &b.CreatedAt, &b.UpdatedAt,
 	); err != nil {
 		return nil, err
 	}
 	b.IsDefault = isDef != 0
 	b.Proactive = proact != 0
 	b.Enabled = enabled != 0
+	b.Runtime = NormalizeRuntime(runtimeRaw.String)
 	if b.Color == "" {
 		b.Color = "#6366f1"
 	}
@@ -803,6 +835,12 @@ func (r *Registry) scanBot(s scanner) (*BotProfile, error) {
 		if json.Unmarshal([]byte(chanRaw.String), &cm) == nil {
 			b.ChannelConfig = cm
 			b.Channels = channelBindings("", cm)
+		}
+	}
+	if runtimeCfgRaw.Valid && runtimeCfgRaw.String != "" {
+		var rcm map[string]any
+		if json.Unmarshal([]byte(runtimeCfgRaw.String), &rcm) == nil {
+			b.RuntimeConfig = rcm
 		}
 	}
 	b.SpentTodayUsd = r.SpentToday(b.ID)
@@ -923,18 +961,25 @@ func (r *Registry) CreateBot(ctx context.Context, in CreateBotInput) (*BotProfil
 	if in.Enabled != nil && !*in.Enabled {
 		enabled = 0
 	}
+	runtimeName := NormalizeRuntime(in.Runtime)
+	var runtimeCfgJSON any
+	if len(in.RuntimeConfig) > 0 {
+		if b, err := json.Marshal(in.RuntimeConfig); err == nil {
+			runtimeCfgJSON = string(b)
+		}
+	}
 	now := nowISO()
 	_, err = db.ExecContext(ctx, `
 		INSERT INTO bots (
 			id, slug, name, avatar, color, description, is_default, soul_path,
 			dm_thread_id, model, reasoning_effort, workspace_id, skill_ids,
 			permissions, daily_budget_usd, proactive, routing, channel_config,
-			enabled, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, 0, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			enabled, runtime, runtime_config, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, 0, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, slug, name, avatar, color, desc, soulPath,
 		nullStrPtr(in.Model), nullStrPtr(in.ReasoningEffort), nullStrPtr(in.WorkspaceID),
 		skillJSON, permJSON, budget, proactive, routingJSON, chanJSON,
-		enabled, now, now,
+		enabled, runtimeName, runtimeCfgJSON, now, now,
 	)
 	if err != nil {
 		return nil, err
@@ -1083,10 +1128,27 @@ func (r *Registry) UpdateBot(ctx context.Context, idOrSlug string, in UpdateBotI
 		enabled = *in.Enabled
 	}
 
+	runtimeName := NormalizeRuntime(existing.Runtime)
+	if in.Runtime != nil {
+		runtimeName = NormalizeRuntime(*in.Runtime)
+	}
+	runtimeCfg := existing.RuntimeConfig
+	if in.ClearRuntimeConfig {
+		runtimeCfg = nil
+	} else if in.RuntimeConfig != nil {
+		runtimeCfg = in.RuntimeConfig
+	}
+
 	var permJSON any
 	if perms != nil {
 		if b, err := json.Marshal(perms); err == nil {
 			permJSON = string(b)
+		}
+	}
+	var runtimeCfgJSON any
+	if len(runtimeCfg) > 0 {
+		if b, err := json.Marshal(runtimeCfg); err == nil {
+			runtimeCfgJSON = string(b)
 		}
 	}
 	var budgetVal any
@@ -1098,11 +1160,13 @@ func (r *Registry) UpdateBot(ctx context.Context, idOrSlug string, in UpdateBotI
 		UPDATE bots SET
 			slug = ?, name = ?, avatar = ?, color = ?, description = ?,
 			dm_thread_id = ?, model = ?, reasoning_effort = ?, workspace_id = ?,
-			permissions = ?, daily_budget_usd = ?, proactive = ?, enabled = ?, updated_at = ?
+			permissions = ?, daily_budget_usd = ?, proactive = ?, enabled = ?,
+			runtime = ?, runtime_config = ?, updated_at = ?
 		WHERE id = ?`,
 		slug, name, nullStrPtr(avatar), color, desc,
 		nullStrPtr(dm), nullStrPtr(model), nullStrPtr(effort), nullStrPtr(ws),
-		permJSON, budgetVal, boolInt(proactive), boolInt(enabled), now, existing.ID,
+		permJSON, budgetVal, boolInt(proactive), boolInt(enabled),
+		runtimeName, runtimeCfgJSON, now, existing.ID,
 	)
 	if err != nil {
 		return nil, err
@@ -1302,11 +1366,13 @@ func (r *Registry) CreateBotFromTemplate(ctx context.Context, templateID string,
 	// explicit overrides below still win.
 	local := localizedTemplate(*tpl, r.language(ctx))
 	in := CreateBotInput{
-		Name:        local.Name,
-		Slug:        local.Slug,
-		Color:       local.Color,
-		Description: local.Description,
-		Soul:        local.Soul,
+		Name:          local.Name,
+		Slug:          local.Slug,
+		Color:         local.Color,
+		Description:   local.Description,
+		Soul:          local.Soul,
+		Runtime:       tpl.Runtime,
+		RuntimeConfig: tpl.RuntimeConfig,
 	}
 	av := local.Avatar
 	in.Avatar = &av
@@ -1337,6 +1403,12 @@ func (r *Registry) CreateBotFromTemplate(ctx context.Context, templateID string,
 	}
 	if overrides.DailyBudgetUsd != nil {
 		in.DailyBudgetUsd = overrides.DailyBudgetUsd
+	}
+	if strings.TrimSpace(overrides.Runtime) != "" {
+		in.Runtime = overrides.Runtime
+	}
+	if overrides.RuntimeConfig != nil {
+		in.RuntimeConfig = overrides.RuntimeConfig
 	}
 	return r.CreateBot(ctx, in)
 }

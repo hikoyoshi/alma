@@ -122,6 +122,7 @@ import (
 	"github.com/yetone/alma/server-go/internal/promptapps"
 	"github.com/yetone/alma/server-go/internal/promptopt"
 	"github.com/yetone/alma/server-go/internal/prompts"
+	"github.com/yetone/alma/server-go/internal/piruntime"
 	"github.com/yetone/alma/server-go/internal/providers"
 	"github.com/yetone/alma/server-go/internal/proxy"
 	"github.com/yetone/alma/server-go/internal/ptchost"
@@ -258,6 +259,7 @@ type Server struct {
 	Activity      *activity.Service               // the activity-recorder routes (B34, B87a)
 	Personal      *personal.Service               // the personal agent: state.json, its routes and turn hooks (B86)
 	Bots          *bots.Orchestrator              // multi-bot personal agents, Bot Rooms, Goal Blackboards, group memberships
+	PiRuntime     *piruntime.Manager              // direct pi --mode rpc Bot runtime (unified Bot Rooms & DMs)
 	turnBots      turnBotMap                      // active bot identity bound to an in-flight thread turn
 	lanes         botlane.Set                     // the bot rooms' hidden lane threads, which no client hears of
 	sideChats     botlane.Set                     // the chats beside coding agents' sessions, which no client lists (sidechat)
@@ -2939,6 +2941,9 @@ func (s *Server) stopServices(budget time.Duration) {
 	}
 	if s.leads != nil {
 		stop("leads", s.leads.Stop) // G159
+	}
+	if s.PiRuntime != nil {
+		stop("pi-runtime", s.PiRuntime.Close)
 	}
 	if s.herdrRT != nil {
 		stop("herdr", s.herdrRT.Stop) // G136
