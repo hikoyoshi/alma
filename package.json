@@ -15,8 +15,9 @@
     "url": "https://github.com/yetone/alma.git"
   },
   "scripts": {
-    "dev": "cd desktop-native && go run .",
-    "build": "pnpm build:server && cd desktop-native && go build .",
+    "dev": "node scripts/dev.mjs",
+    "build": "pnpm build:server && pnpm build:go-server && cd desktop-native && go build .",
+    "build:go-server": "node scripts/dev.mjs --build-only",
     "build:tui": "tsx scripts/build-tui.ts",
     "build:server": "node scripts/fix-node-pty.mjs && tsx scripts/build-server.ts",
     "build:headless": "pnpm rebuild:node && pnpm build:server && pnpm build:tui",

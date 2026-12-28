@@ -206,3 +206,55 @@ func TestCommandStripsBundleIdentifier(t *testing.T) {
 		t.Fatalf("missing expected env entries: %v", cmd.Env)
 	}
 }
+
+func TestResolveDevGoServer(t *testing.T) {
+	t.Setenv("ALMA_SERVER_CMD", "")
+	t.Setenv("ALMA_GO_SERVER", "")
+	root := t.TempDir()
+	sub := filepath.Join(root, "desktop-native")
+	if err := os.MkdirAll(filepath.Join(root, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mjs := filepath.Join(root, "bin", "server.mjs")
+	if err := os.WriteFile(mjs, []byte("// dev"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	goName := "alma-server"
+	if runtime.GOOS == "windows" {
+		goName += ".exe"
+	}
+	goBin := filepath.Join(root, "bin", goName)
+	if err := os.WriteFile(goBin, []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+	if err := os.Chdir(sub); err != nil {
+		t.Fatal(err)
+	}
+
+	l, err := Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !l.GoServer || l.Name != goBin {
+		t.Fatalf("expected dev Go server %q, got %+v", goBin, l)
+	}
+
+	t.Setenv("ALMA_GO_SERVER", "0")
+	l2, err := Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l2.GoServer || l2.Name != "node" {
+		t.Fatalf("expected node fallback with ALMA_GO_SERVER=0, got %+v", l2)
+	}
+}
+

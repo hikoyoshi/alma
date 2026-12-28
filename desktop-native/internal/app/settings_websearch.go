@@ -114,7 +114,7 @@ func (a *App) settingsWebSearch(c *ui.Context, p *theme.Palette) {
 	}
 	T := i18n.T
 	engine := s.str("webSearch.engine")
-	if engine == "" {
+	if engine == "" || engine == "xiaohongshu" {
 		engine = "google"
 	}
 	sgStack(c, func() {
@@ -122,7 +122,7 @@ func (a *App) settingsWebSearch(c *ui.Context, p *theme.Palette) {
 			sCard(c, p, func() {
 				ui.Column(c).Children(func() {
 					sFieldLabel(c, p, T("settings.webSearch.selectEngine", "Select Search Engine"))
-					opts := []selOpt{{"google", "Google"}, {"xiaohongshu", T("settings.webSearch.xiaohongshu", "Xiaohongshu (RED)")}, {"deepseek", "DeepSeek"}, {"mcp", T("settings.webSearch.mcp", "MCP server")}}
+					opts := []selOpt{{"google", "Google"}, {"deepseek", "DeepSeek"}, {"mcp", T("settings.webSearch.mcp", "MCP server")}}
 					if v, ok := s.sSelect(c, p, "webSearch-engine", engine, opts); ok {
 						s.set("webSearch.engine", v)
 						if v == "mcp" && s.str("webSearch.mcpServer") == "" && len(st.mcpServers) > 0 {
@@ -155,10 +155,6 @@ func (a *App) settingsWebSearch(c *ui.Context, p *theme.Palette) {
 								TextColor(p.Destructive).Margin(sgFieldY, 0, 0, 0)
 						}
 					}
-					if engine == "xiaohongshu" {
-						ui.Text(c, T("settings.webSearch.xiaohongshuWarning", "")).FontSize(textXs).LineHeight(lhXs).
-							TextColor(p.Destructive).Margin(sgFieldY, 0, 0, 0)
-					}
 					if engine == "deepseek" {
 						// Search and WebFetch go through DeepSeek's APIs with the DeepSeek provider's key (Discord: me9rez).
 						sDesc(c, p, T("settings.webSearch.deepseekNote", ""), 0).Margin(sgFieldY, 0, 0, 0)
@@ -176,61 +172,6 @@ func (a *App) settingsWebSearch(c *ui.Context, p *theme.Palette) {
 				ui.Row(c).Children(func() {
 					if g5Button(c.Key("ws-google-open"), p, g5Btn{v: g5Outline}, T("settings.webSearch.openGoogleSettings", "Open Google Settings")).Clicked() {
 						a.gwOpenWebSearchGoogle()
-					}
-				})
-			})
-		})
-		sgSection(c.Key("ws-xhs"), p, T("settings.webSearch.xiaohongshuSettings", "Xiaohongshu Settings"), func() {
-			sCard(c, p, func() {
-				webSearchText(c, p, T("settings.webSearch.xiaohongshuSettingsDesc", ""))
-				ui.Row(c).Children(func() {
-					if g5Button(c.Key("ws-xhs-open"), p, g5Btn{v: g5Outline}, T("settings.webSearch.openXiaohongshuSettings", "Open Xiaohongshu Settings")).Clicked() {
-						a.gwOpenWebSearchXiaohongshu()
-					}
-				})
-				// border-t: the hairline between a card's rows, edge to edge.
-				sgRuleLine(c, p).Margin(0, -sgCardPadX)
-				ui.Column(c).Gap(sgFieldY).Children(func() {
-					ui.Column(c).Gap(sgTextY).Children(func() {
-						ui.Text(c, T("settings.webSearch.cookieManagement", "Cookie Management")).FontSize(textSm).FontWeight(500).
-							LineHeight(lhSm).TextColor(p.Foreground)
-						sDesc(c, p, T("settings.webSearch.cookieManagementDesc", ""), 0)
-					})
-					ui.Row(c).Wrap().Gap(sgInlineX).Children(func() {
-						btn := func(key string, v g5Variant, icon *ui.SVG, label string) bool {
-							return g5Button(c.Key(key), p, g5Btn{v: v, sm: true, icon: icon, iconGap: 4.875, disabled: st.busy}, label).Clicked() && !st.busy
-						}
-						if btn("ws-export", g5Outline, siWebSearchDownload, T("settings.webSearch.exportCookies", "Export")) {
-							a.brCkExport(st)
-						}
-						if btn("ws-import", g5Outline, siWebSearchUpload, T("settings.webSearch.importCookies", "Import")) {
-							a.brCkImport(st, c.ReadClipboard())
-						}
-						if btn("ws-clear", g5DestructiveOutline, siWebSearchTrash2, T("settings.webSearch.clearCookies", "Clear")) {
-							a.brCkClear(st)
-						}
-					})
-					if st.message != "" {
-						fg := p.Foreground
-						icon := (*ui.SVG)(nil)
-						switch st.status {
-						case webSearchSuccess:
-							fg, icon = g5Green600, siWebSearchCircleCheck
-							if p.Dark {
-								fg = g5Green400
-							}
-						case webSearchError:
-							fg, icon = ui.Hex("#a46f67"), siWebSearchCircleAlert
-							if p.Dark {
-								fg = ui.Hex("#c28e8b")
-							}
-						}
-						ui.Row(c).Gap(sgIconX).AlignItems(ui.Center).Children(func() {
-							if icon != nil {
-								ui.Icon(c, icon).Size(13, 13).TextColor(fg).Shrink(0)
-							}
-							ui.Text(c, st.message).FontSize(textSm).LineHeight(lhSm).TextColor(fg)
-						})
 					}
 				})
 			})

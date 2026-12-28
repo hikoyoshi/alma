@@ -111,6 +111,19 @@ func Resolve() (*Launch, error) {
 		for d := start; ; d = filepath.Dir(d) {
 			mjs := filepath.Join(d, "bin", "server.mjs")
 			if isFile(mjs) {
+				goName := "alma-server"
+				if runtime.GOOS == "windows" {
+					goName += ".exe"
+				}
+				goBin := filepath.Join(d, "bin", goName)
+				if os.Getenv("ALMA_GO_SERVER") != "0" && isFile(goBin) {
+					return &Launch{
+						Name:     goBin,
+						Env:      []string{"ALMA_NODE_BIN=node", "ALMA_NODE_SERVER=" + mjs, "ALMA_APP_PATH=" + d},
+						GoServer: true,
+						Source:   "dev (Go): " + goBin,
+					}, nil
+				}
 				return &Launch{Name: "node", Args: []string{mjs}, Source: "dev: " + mjs}, nil
 			}
 			if filepath.Dir(d) == d {

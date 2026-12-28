@@ -62,6 +62,8 @@ __pycache__/
 # Build artifacts
 bin/tui.mjs
 bin/server.mjs
+bin/alma-server
+bin/alma-server.exe
 bin/*.worker.js
 bin/alma-computer-use-mcp.mjs
 .verify-shots/
