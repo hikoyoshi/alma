@@ -4140,6 +4140,28 @@
             "autoCompact": "上下文快满时总结较早的轮次",
             "keepRecent": "完整保留的最近轮次，2–20"
         },
+        "google": {
+            "heading": "Google Workspace（Gmail、Drive、Docs、Sheets、Calendar）",
+            "connected": "已连接",
+            "notConnected": "尚未通过 OAuth 连接。助理仍会自动改用浏览器自动化作为备援。",
+            "disconnect": "断开连接",
+            "oauthHeading": "OAuth2 凭据设置",
+            "oauthHint": "请在 Google Cloud Console 创建 OAuth 客户端，并将下方的 Redirect URI 添加到授权重定向网址。",
+            "clientId": "Google OAuth Client ID",
+            "clientSecret": "Google OAuth Client Secret",
+            "clientSecretSaved": "已保存（留空则沿用现有密钥）",
+            "redirectUri": "Redirect URI（默认：http://127.0.0.1:23001/api/google-workspace/auth/callback）",
+            "saveConfig": "保存凭据",
+            "authorizeHeading": "授权 Google 账号",
+            "authorizeHint": "桌面端点击连接会自动打开浏览器并完成授权。在 Linux 无头 VPS 上，请在任意设备打开下方网址，并将最终跳转的完整网址或授权码贴回下方。",
+            "connectBtn": "连接 Google 账号",
+            "manualCodePlaceholder": "粘贴回调网址或授权码（Linux 无头 VPS 适用）",
+            "completeAuth": "完成授权",
+            "msgSaved": "已保存 Google OAuth 设置。",
+            "msgAuthStarted": "授权网址已生成。请在浏览器完成登录，或在无头 VPS 模式下粘贴回调网址／授权码。",
+            "msgConnected": "已成功连接 Google Workspace 账号。",
+            "msgDisconnected": "已断开 Google Workspace 连接。"
+        },
         "bots": {
             "title": "机器人与房间",
             "defaultModel": "默认模型",

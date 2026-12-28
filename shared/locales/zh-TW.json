@@ -4081,6 +4081,28 @@
             "autoCompact": "上下文快滿時總結較早的輪次",
             "keepRecent": "完整保留的最近輪次，2–20"
         },
+        "google": {
+            "heading": "Google Workspace（Gmail、Drive、Docs、Sheets、Calendar）",
+            "connected": "已連線",
+            "notConnected": "尚未透過 OAuth 連線。助理仍會自動改用瀏覽器自動化作為備援。",
+            "disconnect": "中斷連線",
+            "oauthHeading": "OAuth2 憑證設定",
+            "oauthHint": "請在 Google Cloud Console 建立 OAuth 用戶端，並將下方的 Redirect URI 加入授權重新導向網址。",
+            "clientId": "Google OAuth Client ID",
+            "clientSecret": "Google OAuth Client Secret",
+            "clientSecretSaved": "已儲存（留空則沿用現有密鑰）",
+            "redirectUri": "Redirect URI（預設：http://127.0.0.1:23001/api/google-workspace/auth/callback）",
+            "saveConfig": "儲存憑證",
+            "authorizeHeading": "授權 Google 帳號",
+            "authorizeHint": "桌面端點擊連線會自動開啟瀏覽器並完成授權。在 Linux 無頭 VPS 上，請在任一裝置開啟下方網址，並將最後跳轉的完整網址或授權碼貼回下方。",
+            "connectBtn": "連線 Google 帳號",
+            "manualCodePlaceholder": "貼上回呼網址或授權碼（Linux 無頭 VPS 適用）",
+            "completeAuth": "完成授權",
+            "msgSaved": "已儲存 Google OAuth 設定。",
+            "msgAuthStarted": "授權網址已產生。請在瀏覽器完成登入，或在無頭 VPS 模式下貼上回呼網址／授權碼。",
+            "msgConnected": "已成功連線 Google Workspace 帳號。",
+            "msgDisconnected": "已中斷 Google Workspace 連線。"
+        },
         "bots": {
             "title": "機器人與房間",
             "defaultModel": "預設模型",

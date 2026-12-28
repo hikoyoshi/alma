@@ -4142,6 +4142,28 @@
             "autoCompact": "Summarize older turns as the context window fills",
             "keepRecent": "Recent turns kept in full, 2–20"
         },
+        "google": {
+            "heading": "Google Workspace (Gmail, Drive, Docs, Sheets, Calendar)",
+            "connected": "Connected",
+            "notConnected": "Not connected via OAuth. Assistants can still use browser automation as fallback.",
+            "disconnect": "Disconnect",
+            "oauthHeading": "OAuth2 Credentials",
+            "oauthHint": "Create a Desktop or Web OAuth client in Google Cloud Console and add the Redirect URI below.",
+            "clientId": "Google OAuth Client ID",
+            "clientSecret": "Google OAuth Client Secret",
+            "clientSecretSaved": "Saved (leave blank to keep existing secret)",
+            "redirectUri": "Redirect URI (default: http://127.0.0.1:23001/api/google-workspace/auth/callback)",
+            "saveConfig": "Save Credentials",
+            "authorizeHeading": "Authorize Account",
+            "authorizeHint": "On desktop, clicking Connect opens your browser and completes automatically. On a headless Linux VPS, open the generated URL on any device and paste the final redirected URL or code below.",
+            "connectBtn": "Connect Google Account",
+            "manualCodePlaceholder": "Paste callback URL or authorization code (headless VPS)",
+            "completeAuth": "Complete Auth",
+            "msgSaved": "Saved Google OAuth configuration.",
+            "msgAuthStarted": "Authorization URL ready. Complete sign-in in your browser, or paste the callback URL / code below on a headless VPS.",
+            "msgConnected": "Connected Google Workspace account.",
+            "msgDisconnected": "Disconnected Google Workspace."
+        },
         "bots": {
             "title": "Bots & Rooms",
             "defaultModel": "Default model",

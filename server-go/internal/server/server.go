@@ -74,6 +74,7 @@ import (
 	"github.com/yetone/alma/server-go/internal/genreg"
 	"github.com/yetone/alma/server-go/internal/genui"
 	"github.com/yetone/alma/server-go/internal/ghstatus"
+	"github.com/yetone/alma/server-go/internal/googleworkspace"
 	"github.com/yetone/alma/server-go/internal/groups"
 	"github.com/yetone/alma/server-go/internal/handoff"
 	"github.com/yetone/alma/server-go/internal/health"
@@ -394,8 +395,9 @@ type Server struct {
 	needs      needTally
 	park       parkState       // G245: when Node was last used, for the parker
 	bootResets []startup.Reset // G51: those threads, for Go's recovery pass
-	recov      recoveryState   // G51
-	appReady   appReadyState   // G52
+	recov           recoveryState   // G51
+	appReady        appReadyState   // G52
+	GoogleWorkspace *googleworkspace.Service
 }
 
 // NewSecret returns a random per-launch bridge secret.
@@ -1776,7 +1778,9 @@ func New(cfg Config) *Server {
 	bun.Register(r, s.Bun)
 	gallery.Register(r, s.DB)
 	gallery.RegisterCache(r, s.cfg.DataDir) // B32
-	genui.Register(r)                       // B32
+	genui.Register(r) // B32
+	s.GoogleWorkspace = &googleworkspace.Service{DataDir: s.cfg.DataDir, PublicPort: s.cfg.PublicPort}
+	googleworkspace.Register(r, s.GoogleWorkspace)
 	// B36: the Responses / Anthropic proxy routes over Chat Completions
 	// (G271: the Anthropic route prepares in Go; Node's prepare keeps the
 	// rest and hands it back).

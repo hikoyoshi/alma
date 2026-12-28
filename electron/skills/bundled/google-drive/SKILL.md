@@ -8,7 +8,9 @@ description-zh: "浏览、搜索、读取你的 Google 云端硬盘，用 Alma �
 description-ja: "Google ドライブを閲覧・検索・読み込み。Alma のブラウザでログイン済みのアカウントを使い、追加の認証は不要"
 ---
 
-# Google Drive
+# Google Drive (Browser Session Fallback)
+
+> **Tip**: If Google Workspace OAuth is connected (**Settings → Channels → Google**), prefer the `google-workspace` skill for direct API read/write access to Drive, Docs, Sheets, Gmail, and Calendar (including on Linux headless VPS). Use this browser-session skill as a zero-OAuth fallback whenever OAuth is not configured.
 
 Drive is reached through the In-App Browser's own Google login: a `drive.google.com` tab calls the Drive API with the page's session, the same way the Drive web app does. Nothing is installed and no token is stored.
 

@@ -61,8 +61,9 @@ type chState struct {
 	wx chWeixinState
 	rf chRaftState
 	dt chDingtalkState
-	em chEmailState
-	pc chPluginState
+	em  chEmailState
+	gws chGoogleState
+	pc  chPluginState
 }
 
 func (st *chState) pick(key string) *chModelPick {
@@ -187,6 +188,8 @@ func (a *App) settingsChannels(c *ui.Context, p *theme.Palette) {
 				a.chRaft(c, p, st)
 			case "email":
 				a.chEmail(c, p, st)
+			case "google":
+				a.chGoogle(c, p, st)
 			case chPluginTab:
 				a.chPlugins(c, p, st)
 			}
@@ -195,7 +198,7 @@ func (a *App) settingsChannels(c *ui.Context, p *theme.Palette) {
 }
 
 var chTabs = []chTab{
-	{"telegram", "Telegram"}, {"discord", "Discord"}, {"email", "Email"},
+	{"telegram", "Telegram"}, {"discord", "Discord"}, {"email", "Email"}, {"google", "Google"},
 }
 
 type chTabBgKey struct{}
