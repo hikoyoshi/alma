@@ -618,11 +618,11 @@ func (a *App) botsChannelSection(c *ui.Context, p *theme.Palette, st *botsSettin
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
 			plat := st.chanPlatform
 			if plat == "" {
-				plat = "feishu"
+				plat = "telegram"
 			}
 			ui.Column(c).Width(110).Children(func() {
 				opts := []selOpt{}
-				for _, pl := range []string{"telegram", "discord", "feishu", "lark", "weixin"} {
+				for _, pl := range []string{"telegram", "discord"} {
 					opts = append(opts, selOpt{value: pl, label: botPlatformLabel(pl)})
 				}
 				if v, ok := a.sw.sSelect(c, p, "chan-plat-"+bot.ID, plat, opts); ok {
@@ -706,16 +706,13 @@ func (a *App) botsGroupSection(c *ui.Context, p *theme.Palette, st *botsSettings
 	platOpts := []selOpt{
 		{value: "telegram", label: botPlatformLabel("telegram")},
 		{value: "discord", label: botPlatformLabel("discord")},
-		{value: "feishu", label: botPlatformLabel("feishu")},
-		{value: "lark", label: botPlatformLabel("lark")},
-		{value: "weixin", label: botPlatformLabel("weixin")},
 	}
 
 	ui.Column(c.Key("bot-groups-"+bot.ID)).Margin(12, 0, 0, 0).Gap(8).Padding(10, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.Border).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
 			ui.Column(c).Gap(2).Children(func() {
-				d6H3(c, p, T("settings.bots.groupChats", "Group Chats (Team Channels & External Groups)"))
-				d6Xs(c, p, T("settings.bots.groupChatsHint", "Let this bot join Alma Team channels or Telegram/Discord/Feishu/Lark/WeChat groups."))
+				d6H3(c, p, T("settings.bots.groupChats", "Group Chats (External Groups)"))
+				d6Xs(c, p, T("settings.bots.groupChatsHint", "Let this bot join Telegram or Discord groups."))
 			})
 			ui.Column(c).Width(185).Shrink(0).Children(func() {
 				if v, ok := a.sw.sSelect(c, p, "grp-mode-"+bot.ID, st.groupMode, modeOpts); ok {

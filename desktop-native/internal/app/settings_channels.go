@@ -195,8 +195,7 @@ func (a *App) settingsChannels(c *ui.Context, p *theme.Palette) {
 }
 
 var chTabs = []chTab{
-	{"telegram", "Telegram"}, {"discord", "Discord"}, {"feishu", "飞书"},
-	{"lark", "Lark"}, {"dingtalk", "钉钉"}, {"weixin", "WeChat"}, {"raft", "Raft"}, {"email", "Email"},
+	{"telegram", "Telegram"}, {"discord", "Discord"}, {"email", "Email"},
 }
 
 type chTabBgKey struct{}

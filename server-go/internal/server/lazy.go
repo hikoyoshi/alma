@@ -219,7 +219,7 @@ func (s *Server) lazyWire() {
 			s.activityFollowWrite(previous, current) // G23
 		}
 		s.herdrSkillsWritten(previous, current) // herdr P1
-		if r := nodeServiceReason(current, s.nativeRecorderInNode(), s.feishuBotGo(), s.discordBotGo(), s.relayGo(), s.telegramBotGo(), s.weixinBotGo(), s.teamHostGo(context.Background(), current), s.raftGo()); r != "" {
+		if r := nodeServiceReason(current, s.nativeRecorderInNode(), true, s.discordBotGo(), s.relayGo(), s.telegramBotGo(), true, s.teamHostGo(context.Background(), current), s.raftGo()); r != "" {
 			s.need("settings " + r)
 			return
 		}
@@ -354,7 +354,7 @@ func (s *Server) lazyBootNeed(ctx context.Context, db *sql.DB) string {
 	if s.selfUpdating() {
 		return "self-update"
 	}
-	if r := nodeServiceReason(st, s.nativeRecorderInNode(), s.feishuBotGo(), s.discordBotGo(), s.relayGo(), s.telegramBotGo(), s.weixinBotGo(), s.teamHostGo(ctx, st), s.raftGo()); r != "" {
+	if r := nodeServiceReason(st, s.nativeRecorderInNode(), true, s.discordBotGo(), s.relayGo(), s.telegramBotGo(), true, s.teamHostGo(ctx, st), s.raftGo()); r != "" {
 		return r
 	}
 	// initializeActivityRecorder upgrades a stored config in place (G24:
@@ -731,9 +731,6 @@ func memoryStateInGo() bool {
 	return os.Getenv("ALMA_NODE_GEN_MEMORY_STATE") != "1" && os.Getenv("ALMA_NODE_GEN_OWNER") != "1" &&
 		os.Getenv("ALMA_NODE_GEN_REGISTRY") != "1"
 }
-
-// feishuBotGo is whether the Feishu / Lark bots are Go's (G21a).
-func (s *Server) feishuBotGo() bool { return s.FeishuBrain != nil && s.FeishuBrain.BotInGo() }
 
 // discordBotGo is whether the Discord bot is Go's (G21b).
 // relayGo: the relay sync (G37a) and the push sender (G37b) are both Go's.

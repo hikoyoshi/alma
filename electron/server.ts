@@ -466,7 +466,6 @@ import {
     handleGoTelegramBridge,
 } from './channels/telegram-wire';
 import { useGoDiscord, handleGoDiscordRT, useGoDiscordBrain, handleGoDiscordBridge, goDiscordBrainEnabled, postGoDiscordBrain, setGoDiscordFallback } from './channels/discord-wire';
-import { goFeishuBrain, goWeixinBrain } from './channels/go-brain-wire';
 import { ALMA_ACTIVITY_KEY_HEADER, ALMA_TIMEOUT_HEADER, ALMA_RETRY_ATTEMPTS_HEADER, serviceTierHeader, withServiceTierOverride } from './network-hints';
 
 const openaiNetworkFetch = wrapFetchWithOpenAIStreamFix(networkFetch);
@@ -665,7 +664,6 @@ import { registerB83GoBridge } from './go-b83-bridge';
 import { registerB89GoBridge } from './go-b89-bridge';
 import { registerB88GoBridge, registerHerdrChromeOpenGoBridge, registerTurnAttachmentsGoBridge } from './go-b88-bridge';
 import { registerB91GoBridge } from './go-b91-bridge';
-import { registerB95GoBridge } from './go-b95-bridge';
 import { registerB72GoBridge } from './go-b72-bridge';
 import { presentationModel, registerMediaGoBridge, type ImagePickerEntry } from './go-media-bridge';
 import { goDailySummary, registerMiscGoBridge } from './go-misc-bridge';
@@ -776,10 +774,7 @@ import { themeManager } from './plugins/themeManager';
 import { MessageBridge, GO_OWNED_TELEGRAM_ID } from './channels/message-bridge';
 import { DiscordBridge, GO_OWNED_DISCORD_ID } from './channels/discord-bridge';
 import { getDiscordJs } from './channels/discord-bot';
-import { FeishuBridge } from './channels/feishu-bridge';
 import { transcribeVoiceFile } from './channels/voice-file';
-import { getLarkCliManager, type FeishuBrand } from './channels/lark-cli-manager';
-import { WeixinBridge } from './channels/weixin-bridge';
 import { RaftBridge } from './channels/raft-bridge';
 import { channelMappingService } from './channels/channel-mapping';
 import { HeartbeatService } from './services/heartbeatService';
@@ -3726,22 +3721,6 @@ if (GO_DISCORD_URL) useGoDiscord(GO_DISCORD_URL, GO_BRIDGE_SECRET);
 // brains in Go"); ALMA_NODE_DISCORD=1 on the Go side keeps it all here.
 useGoDiscordBrain(!!GO_DISCORD_URL && process.env.ALMA_GO_DISCORD_BRAIN === '1');
 delete process.env.ALMA_GO_DISCORD_BRAIN;
-// go-bridge(feishu brain): Go owns the Feishu / Lark bots' brain (mapping,
-// turns, commands, replies), chosen once at startup (server-go/PLAN.md
-// "Channel-bot brains in Go"); the lark-cli transport stays here, and
-// ALMA_NODE_FEISHU=1 on the Go side keeps it all here.
-const GO_FEISHU_URL = (GO_BRIDGE_SECRET && process.env.ALMA_GO_FEISHU_URL) || '';
-delete process.env.ALMA_GO_FEISHU_URL;
-goFeishuBrain.use(GO_FEISHU_URL, GO_BRIDGE_SECRET, !!GO_FEISHU_URL && process.env.ALMA_GO_FEISHU_BRAIN === '1');
-delete process.env.ALMA_GO_FEISHU_BRAIN;
-// go-bridge(feishu bot, G21a): the whole Feishu / Lark bot runs in Go — the
-// lark-cli event consumer, the sends and the bridges' lifecycle
-// (server-go/internal/feishubridge/owned.go). This process makes no
-// FeishuBridge; Go's calls for a chat it cannot serve itself reach a
-// headless one (goFeishuBrain.setFallback).
-const GO_FEISHU_BOT = process.env.ALMA_GO_FEISHU_BOT === '1';
-delete process.env.ALMA_GO_FEISHU_BOT;
-const goFeishuBot = () => GO_FEISHU_BOT && goFeishuBrain.enabled();
 // go-bridge(discord bot, G21b): the whole Discord bot runs in Go — the
 // gateway, the intake and the bridge's lifecycle
 // (server-go/internal/discordbridge/owned.go). This process makes no
@@ -3749,18 +3728,6 @@ const goFeishuBot = () => GO_FEISHU_BOT && goFeishuBrain.enabled();
 const GO_DISCORD_BOT = process.env.ALMA_GO_DISCORD_BOT === '1';
 delete process.env.ALMA_GO_DISCORD_BOT;
 const goDiscordBot = () => GO_DISCORD_BOT && goDiscordBrainEnabled();
-// go-bridge(weixin brain): the same for the WeChat bot; the WeixinBot
-// transport stays here, and ALMA_NODE_WEIXIN=1 on the Go side keeps it all here.
-const GO_WEIXIN_URL = (GO_BRIDGE_SECRET && process.env.ALMA_GO_WEIXIN_URL) || '';
-delete process.env.ALMA_GO_WEIXIN_URL;
-goWeixinBrain.use(GO_WEIXIN_URL, GO_BRIDGE_SECRET, !!GO_WEIXIN_URL && process.env.ALMA_GO_WEIXIN_BRAIN === '1');
-delete process.env.ALMA_GO_WEIXIN_BRAIN;
-// go-bridge(weixin bot, G45): the WeChat bot's lifecycle runs in Go too
-// (server-go/internal/weixinbridge/owned.go): this process makes no
-// WeixinBridge; Go's calls it cannot serve itself reach a headless one.
-const GO_WEIXIN_OWNED = process.env.ALMA_GO_WEIXIN_OWNED === '1';
-delete process.env.ALMA_GO_WEIXIN_OWNED;
-const goWeixinOwned = () => GO_WEIXIN_OWNED && process.env.ALMA_GO_WEIXIN_BOT === '1' && goWeixinBrain.enabled();
 // go-bridge(crystal): the Go server owns 结晶 — its routes and the turn-end
 // extractor — when it says so (server-go/PLAN.md "B21"). The turn end is
 // then handed to it, and it asks back here for the thread's user turns, the
@@ -4696,9 +4663,6 @@ export class APIServer {
         }
     }
     private discordBridge: DiscordBridge | null = null;
-    private feishuBridge: FeishuBridge | null = null;
-    private larkBridge: FeishuBridge | null = null;
-    private weixinBridge: WeixinBridge | null = null;
     private raftBridge: RaftBridge | null = null;
 
     /** Detect platform for a chatId by checking channel_mappings */
@@ -4707,17 +4671,14 @@ export class APIServer {
         return {
             telegram: () => this.messageBridge,
             discord: () => this.discordBridge,
-            feishu: () => this.feishuBridge,
-            lark: () => this.larkBridge,
-            weixin: () => {
-                const bot = this.weixinBridge?.getBot();
-                return bot?.isLoggedIn() ? bot : null;
-            },
+            feishu: () => null,
+            lark: () => null,
+            weixin: () => null,
             convertToOpus: async input => (await import('./channels/tts-utils')).convertToOpus(input),
         };
     }
 
-    private detectPlatformForChatId(chatId: string): 'telegram' | 'discord' | 'feishu' | 'lark' | 'weixin' {
+    private detectPlatformForChatId(chatId: string): 'telegram' | 'discord' {
         try {
             const sqlite = databaseService.getSqlite();
             if (sqlite) {
@@ -4725,16 +4686,10 @@ export class APIServer {
                     | { platform: string }
                     | undefined;
                 if (row?.platform === 'discord') return 'discord';
-                if (row?.platform === 'feishu') return 'feishu';
-                if (row?.platform === 'lark') return 'lark';
-                if (row?.platform === 'weixin') return 'weixin';
             }
         } catch {
             // ignore lookup errors
         }
-        // A WeChat user id with no mapping yet is still WeChat's: Telegram
-        // ids are numbers (Discord: smithereens, `alma weixin send-photo`).
-        if (chatId.endsWith('@im.wechat')) return 'weixin';
         return 'telegram';
     }
 
@@ -8024,228 +7979,12 @@ export class APIServer {
             }
         });
 
-        // ── Feishu / Lark QR-scan connection (lark-cli device flow) ──
-        // Each brand has its own lark-cli profile, so both can be connected at once.
-        // `?brand=lark` / `{brand:'lark'}` targets the international tenant; default is feishu.
-        const feishuBrandOf = (raw: unknown): FeishuBrand => (raw === 'lark' ? 'lark' : 'feishu');
-        const feishuBridgeOf = (brand: FeishuBrand): FeishuBridge | null => (brand === 'lark' ? this.larkBridge : this.feishuBridge);
-
-        // Restart the right bot automatically once a QR-scan connect flow completes
-        for (const brand of ['feishu', 'lark'] as const) {
-            getLarkCliManager(brand).setOnConnected(() => {
-                this.restartFeishuBot(brand).catch(err => {
-                    console.error(`[${brand === 'lark' ? 'LarkBot' : 'FeishuBot'}] Failed to restart after connect:`, err);
-                });
-            });
-        }
-
-        this.app.get('/api/feishu/connect/state', async (req, res) => {
-            try {
-                const state = await getLarkCliManager(feishuBrandOf(req.query.brand)).getState();
-                res.json(state);
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
-        });
-
-        this.app.post('/api/feishu/connect/start', async (req, res) => {
-            try {
-                const state = await getLarkCliManager(feishuBrandOf(req.body?.brand)).startConnect();
-                res.json(state);
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
-        });
-
-        this.app.post('/api/feishu/connect/cancel', (req, res) => {
-            try {
-                getLarkCliManager(feishuBrandOf(req.body?.brand)).cancelConnect();
-                res.json({ ok: true });
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
-        });
-
-        this.app.post('/api/feishu/disconnect', async (req, res) => {
-            try {
-                const brand = feishuBrandOf(req.body?.brand);
-                const bridge = feishuBridgeOf(brand);
-                if (bridge) {
-                    await bridge.stop();
-                    if (brand === 'lark') this.larkBridge = null;
-                    else this.feishuBridge = null;
-                }
-                await getLarkCliManager(brand).disconnect();
-                res.json({ ok: true });
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
-        });
-
-        // ── Feishu / Lark status endpoint ──
-        this.app.get('/api/feishu/status', (req, res) => {
-            const bridge = feishuBridgeOf(feishuBrandOf(req.query.brand));
-            if (!bridge) {
-                return res.json({
-                    running: false,
-                    startedAt: null,
-                    lastEventTime: null,
-                    logFile: '',
-                    bridgeLogFile: '',
-                });
-            }
-            res.json(bridge.getStatus());
-        });
-
-        // ── Feishu / Lark group send endpoint ──
-        // Without an explicit brand, route by which bridge knows the chat (falls back to feishu).
-        const resolveFeishuBridgeForChat = (chatId: string, rawBrand: unknown): FeishuBridge | null => {
-            if (rawBrand === 'lark' || rawBrand === 'feishu') return feishuBridgeOf(rawBrand);
-            const platform = this.detectPlatformForChatId(chatId);
-            if (platform === 'lark') return this.larkBridge;
-            if (platform === 'feishu') return this.feishuBridge;
-            return this.feishuBridge ?? this.larkBridge;
-        };
-
-        this.app.post('/api/feishu/chats/:chatId/send', async (req, res) => {
-            try {
-                const chatId = req.params.chatId;
-                const { message, brand } = req.body;
-                if (!chatId) return res.status(400).json({ error: 'Invalid chatId' });
-                if (!message) return res.status(400).json({ error: 'Message required' });
-                const bridge = resolveFeishuBridgeForChat(chatId, brand);
-                if (!bridge) return res.status(400).json({ error: 'Feishu bot not active' });
-                const messageId = await bridge.sendMessage(chatId, message);
-                res.json({ ok: true, messageId });
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
-        });
-
-        this.app.post('/api/feishu/send-photo', async (req, res) => {
-            try {
-                const { chatId, filePath, caption, brand } = req.body;
-                if (!chatId) return res.status(400).json({ error: 'chatId required' });
-                if (!filePath) return res.status(400).json({ error: 'filePath required' });
-                const bridge = resolveFeishuBridgeForChat(chatId, brand);
-                if (!bridge) return res.status(400).json({ error: 'Feishu bot not active' });
-                const messageId = await bridge.sendPhoto(chatId, filePath, caption);
-                res.json({ ok: !!messageId, messageId });
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
-        });
-
-        this.app.post('/api/feishu/send-file', async (req, res) => {
-            try {
-                const { chatId, filePath, caption, brand } = req.body;
-                if (!chatId) return res.status(400).json({ error: 'chatId required' });
-                if (!filePath) return res.status(400).json({ error: 'filePath required' });
-                const bridge = resolveFeishuBridgeForChat(chatId, brand);
-                if (!bridge) return res.status(400).json({ error: 'Feishu bot not active' });
-                const messageId = await bridge.sendFile(chatId, filePath, caption);
-                res.json({ ok: !!messageId, messageId });
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
-        });
-
-        this.app.post('/api/feishu/messages/:messageId/reaction', async (req, res) => {
-            try {
-                const { messageId } = req.params;
-                const { emoji, brand } = req.body;
-                if (!messageId) return res.status(400).json({ error: 'Invalid messageId' });
-                if (!emoji) return res.status(400).json({ error: 'emoji required' });
-                const bridge = brand === 'lark' || brand === 'feishu' ? feishuBridgeOf(brand) : (this.feishuBridge ?? this.larkBridge);
-                if (!bridge) return res.status(400).json({ error: 'Feishu bot not active' });
-                const ok = await bridge.setReaction(messageId, emoji);
-                res.json({ ok });
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
-        });
-
         // ── Raft status endpoint ──
         this.app.get('/api/raft/status', (_req, res) => {
             if (!this.raftBridge) {
                 return res.json({ running: false, connected: false, agentName: null, serverName: null, startedAt: null, lastEventTime: null, lastError: null });
             }
             res.json(this.raftBridge.getStatus());
-        });
-
-        // ── WeChat status endpoint ──
-        this.app.get('/api/weixin/status', (_req, res) => {
-            if (!this.weixinBridge) {
-                return res.json({
-                    running: false,
-                    loggedIn: false,
-                    startedAt: null,
-                    lastEventTime: null,
-                    logFile: '',
-                    bridgeLogFile: '',
-                });
-            }
-            res.json(this.weixinBridge.getStatus());
-        });
-
-        // ── WeChat QR code endpoint ──
-        this.app.get('/api/weixin/qrcode', async (_req, res) => {
-            try {
-                if (!this.weixinBridge) {
-                    // Lazy-initialize the bridge for login flow
-                    const settingsRow = databaseService.getSettings();
-                    const settings = settingsRow ? JSON.parse(settingsRow.settingsData) : {};
-                    const weixin = settings?.weixin || {};
-                    this.weixinBridge = new WeixinBridge({ enabled: true, defaultModel: weixin.defaultModel }, this.port);
-                }
-
-                const bot = this.weixinBridge.getBot();
-
-                // If already logged in, no QR needed (unless that login's token went stale)
-                if (bot?.isUserLoggedIn() && !bot.isTokenStale()) {
-                    return res.json({ qrcode: null, expired: false, loggedIn: true });
-                }
-
-                // Start login if not already in progress
-                if (!bot?.isLoginInProgress()) {
-                    await this.weixinBridge.startLogin();
-                    // Poll for scan and start message loop in background
-                    this.weixinBridge.waitForLoginAndStart().catch(err => {
-                        console.error('[WeixinBot] waitForLoginAndStart error:', err);
-                    });
-                }
-
-                // QR URL is available immediately after startLogin()
-                const qrUrl = this.weixinBridge.getQrCodeUrl();
-                const expired = this.weixinBridge.isQrExpired();
-
-                if (qrUrl) {
-                    // Generate QR code as base64 data URL
-                    const { default: QRCode } = await import('qrcode' as string).catch(() => ({ default: null }));
-                    if (QRCode) {
-                        const qrDataUrl = await QRCode.toDataURL(qrUrl, { width: 256, margin: 2 });
-                        return res.json({ qrcode: qrDataUrl, expired: false, loggedIn: false });
-                    }
-                    // Fallback: return the raw URL for the frontend to render
-                    return res.json({ qrcode: qrUrl, expired: false, loggedIn: false });
-                }
-
-                res.json({ qrcode: null, expired, loggedIn: false });
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
-        });
-
-        // ── WeChat logout endpoint ──
-        this.app.post('/api/weixin/logout', async (_req, res) => {
-            try {
-                if (this.weixinBridge) {
-                    await this.weixinBridge.doLogout();
-                }
-                res.json({ ok: true });
-            } catch (error: any) {
-                res.status(500).json({ error: error.message });
-            }
         });
 
         // Explicit document delivery uses existing lightweight resource cards/downloads.
@@ -8350,17 +8089,6 @@ export class APIServer {
                     const messageId = await this.discordBridge.sendPhoto(rawChatId, filePath, caption);
                     return res.json({ ok: true, messageId });
                 }
-                if (platform === 'feishu' || platform === 'lark') {
-                    const bridge = platform === 'lark' ? this.larkBridge : this.feishuBridge;
-                    if (!bridge) return res.status(400).json({ error: `${platform === 'lark' ? 'Lark' : 'Feishu'} bot not active` });
-                    const messageId = await bridge.sendPhoto(rawChatId, filePath, caption);
-                    return res.json({ ok: true, messageId });
-                }
-                if (platform === 'weixin') {
-                    const r = await chatSend(this.chatSendHost(), { platform, kind: 'photo', chatId: rawChatId, filePath, caption });
-                    if ('inactive' in r) return res.status(400).json({ error: 'WeChat bot not active' });
-                    return res.json({ ok: true });
-                }
                 // Default: Telegram
                 const chatId = Number(rawChatId);
                 if (!chatId || isNaN(chatId)) return res.status(400).json({ error: 'Invalid chatId' });
@@ -8385,17 +8113,6 @@ export class APIServer {
                     const messageId = await this.discordBridge.sendFile(rawChatId, filePath, caption);
                     return res.json({ ok: true, messageId });
                 }
-                if (platform === 'feishu' || platform === 'lark') {
-                    const bridge = platform === 'lark' ? this.larkBridge : this.feishuBridge;
-                    if (!bridge) return res.status(400).json({ error: `${platform === 'lark' ? 'Lark' : 'Feishu'} bot not active` });
-                    const messageId = await bridge.sendFile(rawChatId, filePath, caption);
-                    return res.json({ ok: true, messageId });
-                }
-                if (platform === 'weixin') {
-                    const r = await chatSend(this.chatSendHost(), { platform, kind: 'document', chatId: rawChatId, filePath, caption });
-                    if ('inactive' in r) return res.status(400).json({ error: 'WeChat bot not active' });
-                    return res.json({ ok: true });
-                }
                 const chatId = Number(rawChatId);
                 if (!chatId || isNaN(chatId)) return res.status(400).json({ error: 'Invalid chatId' });
                 if (!this.messageBridge) return res.status(400).json({ error: 'Telegram bot not active' });
@@ -8418,17 +8135,6 @@ export class APIServer {
                     if (!this.discordBridge) return res.status(400).json({ error: 'Discord bot not active' });
                     const messageId = await this.discordBridge.sendFile(rawChatId, filePath, caption);
                     return res.json({ ok: true, messageId });
-                }
-                if (platform === 'feishu' || platform === 'lark') {
-                    const bridge = platform === 'lark' ? this.larkBridge : this.feishuBridge;
-                    if (!bridge) return res.status(400).json({ error: `${platform === 'lark' ? 'Lark' : 'Feishu'} bot not active` });
-                    const messageId = await bridge.sendFile(rawChatId, filePath, caption);
-                    return res.json({ ok: true, messageId });
-                }
-                if (platform === 'weixin') {
-                    const r = await chatSend(this.chatSendHost(), { platform, kind: 'video', chatId: rawChatId, filePath, caption });
-                    if ('inactive' in r) return res.status(400).json({ error: 'WeChat bot not active' });
-                    return res.json({ ok: true });
                 }
                 const chatId = Number(rawChatId);
                 if (!chatId || isNaN(chatId)) return res.status(400).json({ error: 'Invalid chatId' });
@@ -9025,12 +8731,10 @@ export class APIServer {
                 const text = typeof req.body?.text === 'string' ? req.body.text : '';
                 if (!text.trim()) return res.status(400).json({ error: 'text required' });
                 let platform = String(req.body?.platform ?? '').trim().toLowerCase();
-                if (platform === 'wechat') platform = 'weixin';
-                if (platform && !['telegram', 'discord', 'feishu', 'lark', 'weixin'].includes(platform))
-                    return res.status(400).json({ error: 'Unknown platform: use telegram, discord, feishu, lark or weixin' });
+                if (platform && !['telegram', 'discord'].includes(platform))
+                    return res.status(400).json({ error: 'Unknown platform: use telegram or discord' });
                 if (!platform) {
                     platform = this.detectPlatformForChatId(rawChatId);
-                    if (platform === 'telegram' && rawChatId.endsWith('@im.wechat')) platform = 'weixin';
                 }
                 let chatId: string | number = rawChatId;
                 if (platform === 'telegram') {
@@ -9038,7 +8742,7 @@ export class APIServer {
                     if (!chatId || isNaN(chatId)) return res.status(400).json({ error: 'Invalid chatId' });
                 }
                 const r = await chatSend(this.chatSendHost(), { platform, kind: 'text', chatId, text });
-                const names: Record<string, string> = { telegram: 'Telegram', discord: 'Discord', feishu: 'Feishu', lark: 'Lark', weixin: 'WeChat' };
+                const names: Record<string, string> = { telegram: 'Telegram', discord: 'Discord' };
                 if ('inactive' in r) return res.status(400).json({ error: `${names[platform]} bot not active` });
                 res.json({ ok: true, ...(r.messageId != null ? { messageId: r.messageId } : {}) });
             } catch (error: any) {
@@ -9058,17 +8762,6 @@ export class APIServer {
                     if (!this.discordBridge) return res.status(400).json({ error: 'Discord bot not active' });
                     const messageId = await this.discordBridge.sendFile(rawChatId, filePath, undefined);
                     return res.json({ ok: true, messageId });
-                }
-                if (platform === 'feishu' || platform === 'lark') {
-                    const bridge = platform === 'lark' ? this.larkBridge : this.feishuBridge;
-                    if (!bridge) return res.status(400).json({ error: `${platform === 'lark' ? 'Lark' : 'Feishu'} bot not active` });
-                    const messageId = await bridge.sendFile(rawChatId, filePath, undefined);
-                    return res.json({ ok: true, messageId });
-                }
-                if (platform === 'weixin') {
-                    const r = await chatSend(this.chatSendHost(), { platform, kind: 'voice', chatId: rawChatId, filePath });
-                    if ('inactive' in r) return res.status(400).json({ error: 'WeChat bot not active' });
-                    return res.json({ ok: true });
                 }
                 const chatId = Number(rawChatId);
                 if (!chatId || isNaN(chatId)) return res.status(400).json({ error: 'Invalid chatId' });
@@ -19539,27 +19232,6 @@ Write it in the same language as the user's message (or the agent's reply if the
             });
         }
 
-        // Restart Feishu bot if feishu settings changed
-        if (channelSettingsChanged('feishu')) {
-            this.restartFeishuBot('feishu').catch(err => {
-                console.error('[FeishuBot] Failed to restart:', err);
-            });
-        }
-
-        // Restart Lark (international) bot if lark settings changed
-        if (channelSettingsChanged('lark')) {
-            this.restartFeishuBot('lark').catch(err => {
-                console.error('[LarkBot] Failed to restart:', err);
-            });
-        }
-
-        // Restart WeChat bot if weixin settings changed
-        if (channelSettingsChanged('weixin')) {
-            this.restartWeixinBot().catch(err => {
-                console.error('[WeixinBot] Failed to restart:', err);
-            });
-        }
-
         // Restart the Raft agent if raft settings changed
         if (channelSettingsChanged('raft')) {
             this.restartRaftBot().catch(err => {
@@ -20786,34 +20458,6 @@ Write it in the same language as the user's message (or the agent's reply if the
         registerHerdrChromeOpenGoBridge(this.app, authorized);
         // go-bridge(b91): discord.js's caches for the /api/discord/* routes Go serves (go-b91-bridge.ts).
         registerB91GoBridge(this.app, authorized, { bridge: () => this.discordBridge, djs: getDiscordJs });
-        // go-bridge(b95): the Feishu/Lark and WeChat bots for the /api/feishu/* and /api/weixin/* routes Go serves (go-b95-bridge.ts).
-        registerB95GoBridge(this.app, authorized, {
-            resourcesPath: () => process.resourcesPath || '',
-            cwd: () => process.cwd(),
-            feishuBridge: brand => (brand === 'lark' ? this.larkBridge : this.feishuBridge),
-            restartFeishu: brand => {
-                this.restartFeishuBot(brand).catch(err => {
-                    console.error(`[${brand === 'lark' ? 'LarkBot' : 'FeishuBot'}] Failed to restart after connect:`, err);
-                });
-            },
-            stopFeishu: async brand => {
-                const bridge = brand === 'lark' ? this.larkBridge : this.feishuBridge;
-                if (!bridge) return;
-                await bridge.stop();
-                if (brand === 'lark') this.larkBridge = null;
-                else this.feishuBridge = null;
-            },
-            weixinBridge: create => {
-                if (!this.weixinBridge && create) {
-                    // Lazily, for the login flow, as /api/weixin/qrcode does
-                    const settingsRow = databaseService.getSettings();
-                    const settings = settingsRow ? JSON.parse(settingsRow.settingsData) : {};
-                    const weixin = settings?.weixin || {};
-                    this.weixinBridge = new WeixinBridge({ enabled: true, defaultModel: weixin.defaultModel }, this.port);
-                }
-                return this.weixinBridge;
-            },
-        });
         // go-bridge(b94): plugin-host ops for Go's plugin management routes (go-b94-bridge.ts).
         registerB94GoBridge(this.app, authorized, pluginManager, {
             plugins: (type, data) => this.broadcastPluginsSync(type, data),
@@ -21393,49 +21037,6 @@ Write it in the same language as the user's message (or the agent's reply if the
             setGoDiscordFallback(id => (id === GO_OWNED_DISCORD_ID ? (headlessDiscord ??= DiscordBridge.headless(this.port)) : undefined));
         }
         // end go-bridge(discord)
-        // go-bridge(feishu brain): the Go brain's calls into a Feishu / Lark bot.
-        if (goFeishuBot()) {
-            // G21a: Go's own bots ("go-feishu" / "go-lark") have no bridge here;
-            // what they ask of this process a headless FeishuBridge answers
-            // (the local whisper, a thread write chanops leaves to Node).
-            const headless: Partial<Record<FeishuBrand, FeishuBridge>> = {};
-            goFeishuBrain.setFallback(id => {
-                const brand: FeishuBrand | null = id === 'go-feishu' ? 'feishu' : id === 'go-lark' ? 'lark' : null;
-                if (!brand) return undefined;
-                return (headless[brand] ??= new FeishuBridge({ enabled: false, brand }, this.port));
-            });
-        }
-        this.app.post('/__alma_go/feishu-rt', async (req, res) => {
-            if (!authorized(req)) return res.status(403).end();
-            try {
-                const out = await goFeishuBrain.handle(asRecord(req.body));
-                res.status(out.status).json(out.json);
-            } catch (error) {
-                res.status(500).json({ error: error instanceof Error ? error.message : String(error) });
-            }
-        });
-        // end go-bridge(feishu brain)
-        // go-bridge(weixin brain): the Go WeChat brain's calls into its bot here.
-        if (goWeixinOwned()) {
-            // G45: Go's own bot ("go-weixin") has no bridge here; a headless
-            // WeixinBridge (never started) answers what it asks.
-            let headlessWeixin: WeixinBridge | undefined;
-            goWeixinBrain.setFallback(id => {
-                if (id !== 'go-weixin') return undefined;
-                const weixin = parseStoredSettings(databaseService.getSettings()).weixin;
-                return (headlessWeixin ??= new WeixinBridge({ enabled: true, defaultModel: weixin?.defaultModel }, this.port));
-            });
-        }
-        this.app.post('/__alma_go/weixin-rt', async (req, res) => {
-            if (!authorized(req)) return res.status(403).end();
-            try {
-                const out = await goWeixinBrain.handle(asRecord(req.body));
-                res.status(out.status).json(out.json);
-            } catch (error) {
-                res.status(500).json({ error: error instanceof Error ? error.message : String(error) });
-            }
-        });
-        // end go-bridge(weixin brain)
         // #382: a message the plugin that carries the chat is to send, or a
         // voice message that came through one (whisper.cpp lives here).
         this.app.post('/__alma_go/pluginchannel-rt', async (req, res) => {
@@ -37450,21 +37051,6 @@ ${memoryList}`;
                             }, 30_000).unref?.();
                         },
                     ],
-                    // Start Feishu / Lark bots if enabled
-                    [
-                        'feishu',
-                        () => {
-                            this.initializeFeishuBot('feishu');
-                            this.initializeFeishuBot('lark');
-                        },
-                    ],
-                    // Start WeChat bot if enabled
-                    [
-                        'weixin',
-                        () => {
-                            this.initializeWeixinBot();
-                        },
-                    ],
                     // Start the Raft agent if enabled
                     [
                         'raft',
@@ -37759,18 +37345,7 @@ ${memoryList}`;
     // removed getWsClients - unused
 
 
-    /**
-     * On process exit: stop the Feishu/Lark bots so their lark-cli event bus
-     * goes with Alma instead of idling on for a minute (Discord: tangcuyu).
-     */
-    async stopChatBotsForExit(timeoutMs: number): Promise<void> {
-        const bridges = [this.feishuBridge, this.larkBridge].filter((b): b is FeishuBridge => !!b);
-        if (!bridges.length) return;
-        await Promise.race([
-            Promise.allSettled(bridges.map(b => b.stop())),
-            new Promise(resolve => setTimeout(resolve, timeoutMs).unref?.()),
-        ]);
-    }
+    async stopChatBotsForExit(_timeoutMs: number): Promise<void> {}
     async stop(): Promise<void> {
         this.genMirrorSampler.flush();
         // The turns this quit cuts off: their finalizers clear isGenerating as
@@ -37812,18 +37387,6 @@ ${memoryList}`;
         if (this.discordBridge) {
             await this.discordBridge.stop();
             this.discordBridge = null;
-        }
-
-        // Stop Feishu bot
-        if (this.feishuBridge) {
-            await this.feishuBridge.stop();
-            this.feishuBridge = null;
-        }
-
-        // Stop Lark (international) bot
-        if (this.larkBridge) {
-            await this.larkBridge.stop();
-            this.larkBridge = null;
         }
 
         // Stop periodic plugin update checks
@@ -44668,99 +44231,6 @@ ${result.logs}
         this.initializeDiscordBot();
     }
 
-    private initializeFeishuBot(brand: FeishuBrand = 'feishu'): void {
-        if (goFeishuBot()) return; // G21a: Go runs the bridge (feishubridge/owned.go)
-        try {
-            // Never create a second bridge for the same brand — a duplicate
-            // bridge means a duplicate event consumer and double replies.
-            const existing = brand === 'lark' ? this.larkBridge : this.feishuBridge;
-            if (existing) return;
-
-            const settingsRow = databaseService.getSettings();
-            if (!settingsRow) return;
-            const settings = JSON.parse(settingsRow.settingsData);
-            const channel = brand === 'lark' ? settings?.lark : settings?.feishu;
-            if (!channel?.enabled) return;
-
-            const bridge = new FeishuBridge(
-                {
-                    enabled: channel.enabled,
-                    brand,
-                    defaultModel: channel.defaultModel,
-                },
-                this.port
-            );
-            if (brand === 'lark') this.larkBridge = bridge;
-            else this.feishuBridge = bridge;
-            bridge.start().catch(err => {
-                console.error(`[${brand === 'lark' ? 'LarkBot' : 'FeishuBot'}] Failed to start:`, err);
-            });
-        } catch (err) {
-            console.error(`[${brand === 'lark' ? 'LarkBot' : 'FeishuBot'}] Init error:`, err);
-        }
-    }
-
-    // Serialize restarts per brand: concurrent restarts (settings change + QR
-    // connect callback firing together) used to orphan the previous bridge —
-    // its event consumer kept running and every reply was sent twice.
-    private feishuRestartChains: Record<FeishuBrand, Promise<void>> = {
-        feishu: Promise.resolve(),
-        lark: Promise.resolve(),
-    };
-
-    async restartFeishuBot(brand: FeishuBrand = 'feishu'): Promise<void> {
-        const run = this.feishuRestartChains[brand].then(() => this.doRestartFeishuBot(brand));
-        this.feishuRestartChains[brand] = run.catch(() => undefined);
-        return run;
-    }
-
-    private async doRestartFeishuBot(brand: FeishuBrand): Promise<void> {
-        if (brand === 'lark') {
-            if (this.larkBridge) {
-                await this.larkBridge.stop();
-                this.larkBridge = null;
-            }
-        } else if (this.feishuBridge) {
-            await this.feishuBridge.stop();
-            this.feishuBridge = null;
-        }
-        this.initializeFeishuBot(brand);
-    }
-
-    // ── WeChat (微信) Bot ─────────────────────────────
-    private initializeWeixinBot(): void {
-        if (goWeixinOwned()) return; // G45: Go's (weixinbridge/owned.go)
-        try {
-            const settingsRow = databaseService.getSettings();
-            if (!settingsRow) return;
-            const settings = JSON.parse(settingsRow.settingsData);
-            const weixin = settings?.weixin;
-            if (!weixin?.enabled) return;
-
-            this.weixinBridge = new WeixinBridge(
-                {
-                    enabled: weixin.enabled,
-                    defaultModel: weixin.defaultModel,
-                },
-                this.port
-            );
-            this.weixinBridge.start().catch(err => {
-                console.error('[WeixinBot] Failed to start:', err);
-            });
-        } catch (err) {
-            console.error('[WeixinBot] Init error:', err);
-        }
-    }
-
-    async restartWeixinBot(): Promise<void> {
-        if (goWeixinOwned()) return; // G45: Go restarts it
-        if (this.weixinBridge) {
-            await this.weixinBridge.stop();
-            this.weixinBridge = null;
-        }
-        this.initializeWeixinBot();
-    }
-
     // ── Raft (raft.build) External Agent ─────────────────────────────
     private initializeRaftBot(): void {
         // G284: the Go server owns the agent (server-go/internal/raftbridge).
@@ -44814,7 +44284,7 @@ ${result.logs}
                 });
             }
 
-            // Wire up group chat status for heartbeat — merge Telegram, Discord, and Feishu groups
+            // Wire up group chat status for heartbeat — merge Telegram and Discord groups
             this.heartbeatService.setGetGroupStatus(async () => {
                 const telegramGroups = ((await this.messageBridge?.getGroupChatStatus()) ?? []).map(g => ({ ...g, platform: 'telegram' as const }));
                 const discordGroups = goDiscordBot()
@@ -44822,30 +44292,15 @@ ${result.logs}
                           Awaited<ReturnType<DiscordBridge['getGroupChatStatus']>>
                       >)
                     : ((await this.discordBridge?.getGroupChatStatus()) ?? []);
-                // G21a: with the bots in Go, their group patrol state is Go's.
-                const goGroups = async (brand: FeishuBrand) =>
-                    (((await goFeishuBrain.post({ op: 'group-status', brand }).catch(() => null)) as { result?: unknown[] } | null)?.result ?? []) as NonNullable<
-                        Awaited<ReturnType<FeishuBridge['getGroupChatStatus']>>
-                    >;
-                const feishuGroups = goFeishuBot() ? await goGroups('feishu') : ((await this.feishuBridge?.getGroupChatStatus()) ?? []);
-                const larkGroups = goFeishuBot() ? await goGroups('lark') : ((await this.larkBridge?.getGroupChatStatus()) ?? []);
-                return [...telegramGroups, ...discordGroups, ...feishuGroups, ...larkGroups];
+                return [...telegramGroups, ...discordGroups];
             });
             this.heartbeatService.setClearGroupSkipped((chatId: number | string) => {
                 // Route to the right bridge based on chatId type
                 if (typeof chatId === 'number') {
                     this.messageBridge?.clearGroupSkipped(chatId);
                 } else {
-                    // String chatId — could be Discord or Feishu, clear from both
                     this.discordBridge?.clearGroupSkipped(chatId);
-                    this.feishuBridge?.clearGroupSkipped(chatId);
-                    this.larkBridge?.clearGroupSkipped(chatId);
                     if (goDiscordBot()) void postGoDiscordBrain({ op: 'clear-skipped', chatId }).catch(() => undefined);
-                    if (goFeishuBot()) {
-                        for (const brand of ['feishu', 'lark'] as const) {
-                            void goFeishuBrain.post({ op: 'clear-skipped', brand, chatId }).catch(() => undefined);
-                        }
-                    }
                 }
             });
 
@@ -45212,9 +44667,6 @@ ${result.logs}
 
             this.cronService.setSendToTelegram((chatId, text) => this.cronSendToTelegram(chatId, text));
             this.cronService.setSendToDiscord((channelId, text) => this.cronSendToDiscord(channelId, text));
-            this.cronService.setSendToWeixin((userId, text) => this.cronSendToWeixin(userId, text));
-            this.cronService.setSendToFeishu((chatId, text) => this.cronSendToFeishu('feishu', chatId, text));
-            this.cronService.setSendToLark((chatId, text) => this.cronSendToFeishu('lark', chatId, text));
             this.cronService.setPostToThread((threadId, text, meta, replyTo, cards) => this.cronPostToThread(threadId, text, meta, replyTo, cards));
 
             this.cronService.start();
@@ -45231,20 +44683,6 @@ ${result.logs}
         const botToken = settings.telegram?.botToken;
         if (!botToken) throw new Error('Telegram bot token not configured (Settings → Telegram)');
         await deliverTelegramCronResult(botToken, chatId, text, telegramBareFetch);
-    }
-
-    // WeChat delivery: the chat id is the user id; a bot without a login drops sends silently.
-    private async cronSendToWeixin(userId: string, text: string): Promise<void> {
-        const bot = this.weixinBridge?.getBot();
-        if (!bot?.isLoggedIn()) throw new Error('WeChat bot not active (Settings → WeChat)');
-        await bot.sendTextMessage(userId, text);
-    }
-
-    // Feishu / Lark delivery: the group or p2p chat id (oc_…) the bot is in;
-    // chatSend throws when the platform did not take a chunk (Discord: _hyvex_a).
-    private async cronSendToFeishu(brand: 'feishu' | 'lark', chatId: string, text: string): Promise<void> {
-        const r = await chatSend(this.chatSendHost(), { platform: brand, kind: 'text', chatId, text });
-        if ('inactive' in r) throw new Error(`${brand === 'lark' ? 'Lark' : 'Feishu'} bot not active (Settings → ${brand === 'lark' ? 'Lark' : 'Feishu'})`);
     }
 
     // Discord delivery — always reference current bridge to survive restarts
@@ -45382,8 +44820,6 @@ ${result.logs}
             }
             case 'deliver':
                 if (b.platform === 'discord') await this.cronSendToDiscord(b.target, b.text);
-                else if (b.platform === 'weixin') await this.cronSendToWeixin(b.target, b.text);
-                else if (b.platform === 'feishu' || b.platform === 'lark') await this.cronSendToFeishu(b.platform, b.target, b.text);
                 else await this.cronSendToTelegram(b.target, b.text);
                 return {};
             case 'post':

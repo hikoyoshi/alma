@@ -24,7 +24,7 @@ func g182Server(t *testing.T) *Server {
 	th.EnableControls(&threads.Controls{Gen: &genreg.Registry{}})
 	dir := t.TempDir()
 	return &Server{
-		nodeEnv: []string{"ALMA_VERSION=0.4.1200", "ALMA_SERVER_VERSIONS=" + dir + "/versions", "ALMA_SERVER_HOME=" + dir + "/versions/0.4.1200"},
+		nodeEnv: []string{"ALMA_VERSION=0.4.1200", "ALMA_SERVER_VERSIONS=" + dir + "/versions", "ALMA_SERVER_HOME=" + dir + "/versions/0.4.1200", "ALMA_AUTO_UPDATE=1"},
 		herdrRT: &herdr.Runtime{},
 		Cron:    &cron.Service{},
 		Threads: th,

@@ -63,23 +63,17 @@ func (s *Server) heartbeatGoTick(r *router.Registry, dataDir string) *heartbeat.
 }
 
 // heartbeatGroups is initializeHeartbeatService's getGroupStatus: Telegram
-// (no bot while Node is idle; Node's with Node up, G211), Discord, Feishu,
-// Lark.
+// (no bot while Node is idle; Node's with Node up, G211), Discord.
 func (s *Server) heartbeatGroups() []any {
 	out := append([]any{}, s.heartbeatTelegramGroups()...)
 	if s.DiscordBrain != nil && s.DiscordBrain.BotInGo() {
 		out = append(out, s.DiscordBrain.GroupStatus()...)
 	}
-	if s.FeishuBrain != nil && s.FeishuBrain.BotInGo() {
-		out = append(out, s.FeishuBrain.GroupStatus("feishu")...)
-		out = append(out, s.FeishuBrain.GroupStatus("lark")...)
-	}
 	return out
 }
 
 // heartbeatClearSkipped is clearGroupSkipped: a number is a Telegram chat
-// (Node's bot: asked when Node is up, G211), a string a Discord channel or
-// a Feishu / Lark chat.
+// (Node's bot: asked when Node is up, G211), a string a Discord channel.
 func (s *Server) heartbeatClearSkipped(chatID any) {
 	id, ok := chatID.(string)
 	if !ok {
@@ -88,9 +82,5 @@ func (s *Server) heartbeatClearSkipped(chatID any) {
 	}
 	if s.DiscordBrain != nil && s.DiscordBrain.BotInGo() {
 		s.DiscordBrain.ClearSkipped(id)
-	}
-	if s.FeishuBrain != nil && s.FeishuBrain.BotInGo() {
-		s.FeishuBrain.ClearSkipped("feishu", id)
-		s.FeishuBrain.ClearSkipped("lark", id)
 	}
 }

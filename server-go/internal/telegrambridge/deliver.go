@@ -11,7 +11,6 @@ import (
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
 	"github.com/yetone/alma/server-go/internal/lazyre"
-	"github.com/yetone/alma/server-go/internal/weixinbot"
 )
 
 // G41: the photos and files a turn ends with ('deliver-media' and 'images'),
@@ -265,7 +264,7 @@ func (b *Bot) sendToolResultFiles(chat float64, ps []any, sentPaths map[string]b
 			case audioExts[ext]:
 				// A voice bubble (OGG/Opus); the raw file when that fails.
 				var data []byte
-				if data, err = weixinbot.ReadFile(fp); err == nil {
+				if data, err = readFile(fp); err == nil {
 					if opus, cerr := convertToOpus(b.ctx, data); cerr == nil {
 						if _, err = b.sendFile(chat, "voice", "", opus, "", topic); err == nil {
 							break

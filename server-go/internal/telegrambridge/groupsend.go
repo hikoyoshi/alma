@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/jsonx"
-	"github.com/yetone/alma/server-go/internal/weixinbot"
 )
 
 // G40: the sends the routes and `alma send` make through MessageBridge
@@ -88,7 +87,7 @@ func (b *Bot) sendFile(chat float64, kind, path string, data []byte, caption str
 		return nil, errDeferred
 	}
 	if kind != "voice" {
-		d, err := weixinbot.ReadFile(path)
+		d, err := readFile(path)
 		if err != nil {
 			return nil, err
 		}
@@ -306,7 +305,7 @@ func (s *Service) ChatSend(ctx context.Context, req *jsonx.Object) (*jsonx.Objec
 			return nil, false
 		}
 		var data []byte
-		data, err = weixinbot.ReadFile(path)
+		data, err = readFile(path)
 		if err == nil && req.Val("kind") == "audio" {
 			// OGG/Opus first; the raw file when that fails.
 			if opus, cerr := convertToOpus(b.ctx, data); cerr == nil {

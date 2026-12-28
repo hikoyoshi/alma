@@ -65,13 +65,10 @@ import (
 	"github.com/yetone/alma/server-go/internal/dataimport"
 	"github.com/yetone/alma/server-go/internal/datastorage"
 	"github.com/yetone/alma/server-go/internal/dictation"
-	"github.com/yetone/alma/server-go/internal/dingtalk"
 	"github.com/yetone/alma/server-go/internal/discord"
 	"github.com/yetone/alma/server-go/internal/discordbridge"
 	"github.com/yetone/alma/server-go/internal/email"
 	"github.com/yetone/alma/server-go/internal/embeddings"
-	"github.com/yetone/alma/server-go/internal/feishu"
-	"github.com/yetone/alma/server-go/internal/feishubridge"
 	"github.com/yetone/alma/server-go/internal/fsbrowse"
 	"github.com/yetone/alma/server-go/internal/gallery"
 	"github.com/yetone/alma/server-go/internal/genreg"
@@ -186,8 +183,6 @@ import (
 	"github.com/yetone/alma/server-go/internal/vitals"
 	"github.com/yetone/alma/server-go/internal/voicesend"
 	"github.com/yetone/alma/server-go/internal/webhooks"
-	"github.com/yetone/alma/server-go/internal/weixin"
-	"github.com/yetone/alma/server-go/internal/weixinbridge"
 	"github.com/yetone/alma/server-go/internal/whisper"
 	"github.com/yetone/alma/server-go/internal/workspaces"
 	"github.com/yetone/alma/server-go/internal/worktrunk"
@@ -256,11 +251,8 @@ type Server struct {
 	TelegramBrain *telegrambridge.Service         // the Telegram bot's MessageBridge, unless ALMA_NODE_TELEGRAM=1
 	Discord       *discord.Runtime                // the Discord gateway shards and REST wire (B20)
 	DiscordBrain  *discordbridge.Service          // the Discord bot's DiscordBridge, unless ALMA_NODE_DISCORD=1
-	FeishuBrain   *feishubridge.Service           // the Feishu / Lark bot's FeishuBridge, unless ALMA_NODE_FEISHU=1
-	WeixinBrain   *weixinbridge.Service           // the WeChat bot's WeixinBridge, unless ALMA_NODE_WEIXIN=1
 	Raft          *raftbridge.Service             // the raft.build agent's RaftBridge (G284), unless ALMA_NODE_RAFT_BOT=1
 	PluginChats   *pluginchannels.Service         // chats that plugins carry in (#382)
-	Dingtalk      *dingtalk.Service               // the DingTalk robot (yetone/alma-releases#960): Go's alone
 	Crystal       *crystal.Service                // 结晶 routes and turn-end extractor (B21)
 	Briefs        *threadbriefs.Service           // the brief pipeline (B85)
 	Activity      *activity.Service               // the activity-recorder routes (B34, B87a)
@@ -426,8 +418,6 @@ func New(cfg Config) *Server {
 	cfg.Child.Env = teamChildEnv(cfg.Child.Env, s.Registry, cfg.PublicPort)
 	cfg.Child.Env = telegramChildEnv(cfg.Child.Env, s.Registry, cfg.PublicPort)
 	cfg.Child.Env = discordChildEnv(cfg.Child.Env, s.Registry, cfg.PublicPort)
-	cfg.Child.Env = feishuChildEnv(cfg.Child.Env, s.Registry, cfg.PublicPort)
-	cfg.Child.Env = weixinChildEnv(cfg.Child.Env, s.Registry, cfg.PublicPort)
 	cfg.Child.Env = raftChildEnv(cfg.Child.Env, s.Registry)
 	cfg.Child.Env = crystalChildEnv(cfg.Child.Env, s.Registry, cfg.PublicPort)
 	cfg.Child.Env = refsChildEnv(cfg.Child.Env, s.Registry, cfg.PublicPort)
@@ -1869,71 +1859,10 @@ func New(cfg Config) *Server {
 	}
 	copilotSvc.Register(r)
 	channels.Register(r, s.DB)
-	// yetone/alma-releases#960: the DingTalk robot (Stream mode). Node has
-	// none, so its routes always answer.
-	s.Dingtalk = dingtalk.New(dingtalk.Config{
-		DB:       s.DB,
-		Settings: s.Settings.Stored,
-		DataDir:  s.cfg.DataDir,
-		WSURL:    func() string { return "ws://127.0.0.1:" + strconv.Itoa(cfg.PublicPort) + "/ws/threads" },
-		HTTP:     func() *http.Client { return providers.GlobalClient(s.DB) },
-		Logf:     log.Printf,
-	})
-	s.Dingtalk.Register(r)
-	{
-		prev := s.Settings.AfterWrite
-		s.Settings.AfterWrite = func(previous, current *jsonx.Object) {
-			if prev != nil {
-				prev(previous, current)
-			}
-			s.Dingtalk.SettingsWritten(previous, current)
-		}
-	}
-	(&chatsend.Service{DB: s.DB, Send: s.Bridge.ChatSend, NodeUp: func() bool { return s.Child.Addr() != "" }, Weixin: s.chatSendWeixin, Feishu: s.chatSendFeishu, Discord: s.chatSendDiscord, Telegram: s.chatSendTelegram, Dingtalk: s.Dingtalk.ChatSend, Plugin: s.pluginChatPush}).Register(r) // B93
+	(&chatsend.Service{DB: s.DB, Send: s.Bridge.ChatSend, NodeUp: func() bool { return s.Child.Addr() != "" }, Discord: s.chatSendDiscord, Telegram: s.chatSendTelegram, Plugin: s.pluginChatPush}).Register(r) // B93
 	// G23: an idle lazy Node holds no send_voice callback (it runs no turn), so
 	// its op would answer {}; kill switch ALMA_NODE_GEN_LAZY_VOICESEND=1.
 	(&voicesend.Service{DB: s.DB, Pending: s.pendingSendVoice, NodeUp: func() bool { return s.Child.Addr() != "" || s.idleFor("VOICESEND") }}).Register(r) // B97
-	// B95: the /api/feishu/* (lark-cli) and /api/weixin/* (QR login) routes;
-	// Node keeps the live bots (feishu-bridge.ts, weixin-bridge.ts).
-	nodeUp := func() bool { return s.Child.Addr() != "" }
-	larkCLI := &feishu.CLI{} // shared with the brain's sends (G20b)
-	feishuSvc := feishu.New(s.DB, s.Bridge.Feishu, nodeUp, larkCLI)
-	feishuSvc.Register(r)
-	// The Feishu / Lark bot's brain (FeishuBridge) runs here unless
-	// ALMA_NODE_FEISHU=1; Node keeps the lark-cli transport
-	// (internal/feishubridge; ownership is fixed at startup by the child env).
-	if feishubridge.Enabled() {
-		s.FeishuBrain = feishubridge.New(feishubridge.Config{
-			DB:       s.DB,
-			Settings: s.Settings.Stored,
-			// G405: the idle watchdog waits on a turn still running.
-			Generating: s.Threads.Busy,
-			RT:         s.Bridge.FeishuBridge,
-			STT:        &cloudstt.Service{DB: s.DB, Resolve: s.systemProxy},
-			WSURL:      func() string { return "ws://127.0.0.1:" + strconv.Itoa(cfg.PublicPort) + "/ws/threads" },
-			Logf:       log.Printf,
-			DataDir:    s.cfg.DataDir, // G20: the default workspace's path
-			CLI:        larkCLI,       // G20b: the text sends and reactions
-			// G21a: the whole bot (lark-cli event consumer, media sends,
-			// lifecycle) runs here; Node makes no FeishuBridge.
-			BotInGo: feishuBotInGo(r),
-			Profile: func(brand string) (bool, []string) {
-				m := feishuSvc.Manager(brand)
-				if m == nil {
-					return false, nil
-				}
-				ok, err := m.IsConfigured()
-				return ok && err == nil, m.ProfileArgs()
-			},
-			Fetch:           s.feishuFetch,
-			ResolveGroupBot: s.resolveExternalGroupBot,
-			BoundChannel:    s.boundChannel,
-		})
-		if s.FeishuBrain.BotInGo() {
-			feishuSvc.Local = s.FeishuBrain
-			s.Settings.AfterWrite = s.FeishuBrain.SettingsWritten
-		}
-	}
 	if s.DiscordBrain != nil && s.DiscordBrain.BotInGo() {
 		// G21b: restartSettingsDependents' Discord line, after Feishu's.
 		prev := s.Settings.AfterWrite
@@ -2057,47 +1986,6 @@ func New(cfg Config) *Server {
 			}
 		}
 	}
-	// The WeChat bot's brain (WeixinBridge) runs here unless
-	// ALMA_NODE_WEIXIN=1, and its WeixinBot transport too (G13b) unless
-	// ALMA_NODE_CHANNEL_WEIXIN=1 (internal/weixinbridge; ownership is fixed
-	// at startup by the child env).
-	if weixinbridge.Enabled() {
-		s.WeixinBrain = weixinbridge.New(weixinbridge.Config{
-			DB:        s.DB,
-			Settings:  s.Settings.Stored,
-			RT:        s.Bridge.WeixinBridge,
-			WSURL:     func() string { return "ws://127.0.0.1:" + strconv.Itoa(cfg.PublicPort) + "/ws/threads" },
-			Logf:      log.Printf,
-			BotInGo:   weixinBotInGo(r),
-			DataDir:   s.cfg.DataDir,
-			BaseURL:   func() string { return "http://127.0.0.1:" + strconv.Itoa(cfg.PublicPort) },
-			LocalHTTP: &http.Client{},
-			// G44: /model, while no plugin provider is registered.
-			PluginsEmpty: func() bool {
-				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-				defer cancel()
-				return s.Bridge.PluginProvidersEmpty(ctx)
-			},
-			MutateSettings: func(ctx context.Context, fn func(*jsonx.Object) error) error {
-				_, err := s.Settings.Mutate(ctx, fn)
-				return err
-			},
-			// G45: the bot's lifecycle too; Node makes no WeixinBridge.
-			Owned:           weixinOwned(r),
-			ResolveGroupBot: s.resolveExternalGroupBot,
-			BoundChannel:    s.boundChannel,
-		})
-		if s.WeixinBrain.Owned() {
-			// G45: restartSettingsDependents' WeChat line.
-			prev := s.Settings.AfterWrite
-			s.Settings.AfterWrite = func(previous, current *jsonx.Object) {
-				if prev != nil {
-					prev(previous, current)
-				}
-				s.WeixinBrain.SettingsWritten(previous, current)
-			}
-		}
-	}
 	s.PluginChats = s.newPluginChannels()
 	// G284: the raft.build agent (RaftBridge) is Go's; Node makes none.
 	if raftOwned(r) {
@@ -2119,17 +2007,6 @@ func New(cfg Config) *Server {
 			s.Raft.SettingsWritten(previous, current)
 		}
 	}
-	wx := &weixin.Service{DataDir: s.cfg.DataDir, Node: s.Bridge.Weixin, NodeUp: nodeUp}
-	if s.WeixinBrain != nil && s.WeixinBrain.BotInGo() {
-		wx.Bot = s.WeixinBrain
-		// Kill switch ALMA_NODE_GEN_LAZY_WEIXINQR=1.
-		wx.Idle = func() bool { return s.idleFor("WEIXINQR") }
-		wx.Wake = s.needWait("weixin start")
-		if s.WeixinBrain.Owned() {
-			wx.Start = s.WeixinBrain.LoginStart // G45: no Node
-		}
-	}
-	wx.Register(r)
 	ptcstats.Register(r)
 	cookieJar.Register(r)
 	pushSvc.Register(r)
@@ -2377,15 +2254,9 @@ func New(cfg Config) *Server {
 				// discord.js's caches, read through /__alma_go/discord-route).
 				ops.Discord, ops.DiscordDefer = s.Discord.CronSend, discord.ErrDefer
 			}
-			if s.WeixinBrain != nil && s.WeixinBrain.BotInGo() {
-				// G13b: a delivery to WeChat is sent by the Go WeixinBot.
-				ops.Weixin = s.WeixinBrain.CronSend
-			}
-			ops.Dingtalk = s.Dingtalk.CronSend // #960: Go's alone
 			ops.Plugin = func(ctx context.Context, channel, chat, text string) error {
 				return s.pluginChatPush(ctx, channel, chat, text, nil)
 			}
-			ops.Feishu = s.cronSendFeishu
 			if ths.Reindex != nil && s.Threads != nil {
 				// G10b: a routine's reply is written, indexed and broadcast here.
 				ops.Post = func(ctx context.Context, threadID, text string, meta *jsonx.Object, replyTo any, cards []any) (any, error) {
@@ -2939,13 +2810,6 @@ func (s *Server) Run(ctx context.Context) error {
 			}
 		}()
 	}
-	if s.weixinBotGo() {
-		go func() { // G45: the boot's initializeWeixinBot
-			if s.goReady(ctx) == nil {
-				s.WeixinBrain.Boot()
-			}
-		}()
-	}
 	if s.Workspaces != nil && s.Registry.Enabled(workspaces.Group) {
 		go func() { // the chat folder was moved while Alma was closed
 			if s.goReady(ctx) == nil {
@@ -2953,11 +2817,6 @@ func (s *Server) Run(ctx context.Context) error {
 			}
 		}()
 	}
-	go func() { // #960: the DingTalk robot, when it is set up
-		if s.goReady(ctx) == nil {
-			s.Dingtalk.Boot()
-		}
-	}()
 	if s.raftGo() {
 		go func() { // G284: the boot's initializeRaftBot
 			if s.goReady(ctx) == nil {
@@ -2969,13 +2828,6 @@ func (s *Server) Run(ctx context.Context) error {
 		go func() { // G21b: the boot's initializeDiscordBot
 			if s.goReady(ctx) == nil {
 				s.DiscordBrain.Boot()
-			}
-		}()
-	}
-	if s.FeishuBrain != nil && s.FeishuBrain.BotInGo() {
-		go func() { // G21a: the boot's initializeFeishuBot('feishu' / 'lark')
-			if s.goReady(ctx) == nil {
-				s.FeishuBrain.Boot()
 			}
 		}()
 	}
@@ -3116,20 +2968,11 @@ func (s *Server) stopServices(budget time.Duration) {
 			}
 		})
 	}
-	if s.FeishuBrain != nil {
-		stop("feishu", s.FeishuBrain.Close)
-	}
-	if s.WeixinBrain != nil {
-		stop("weixin", s.WeixinBrain.Close)
-	}
 	if s.PluginChats != nil {
 		stop("plugin-channels", s.PluginChats.Close)
 	}
 	if s.Raft != nil {
 		stop("raft", s.Raft.Close)
-	}
-	if s.Dingtalk != nil {
-		stop("dingtalk", s.Dingtalk.Close)
 	}
 	if s.Chrome != nil {
 		stop("chrome", s.Chrome.Close)
@@ -3510,16 +3353,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if s.PluginChats != nil && r.Method == http.MethodPost && r.URL.Path == pluginchannels.Path && s.fromNode(r) {
 		s.openDB()
 		s.PluginChats.ServeNode(w, r)
-		return
-	}
-	if s.WeixinBrain != nil && s.Registry.Enabled(weixin.Group) && r.Method == http.MethodPost && r.URL.Path == weixinbridge.Path && s.fromNode(r) {
-		s.openDB()
-		s.WeixinBrain.ServeNode(w, r)
-		return
-	}
-	if s.FeishuBrain != nil && s.Registry.Enabled(feishu.Group) && r.Method == http.MethodPost && r.URL.Path == feishubridge.Path && s.fromNode(r) {
-		s.openDB()
-		s.FeishuBrain.ServeNode(w, r)
 		return
 	}
 	if s.DiscordBrain != nil && s.Registry.Enabled(discord.Group) && r.Method == http.MethodPost && r.URL.Path == discordbridge.Path && s.fromNode(r) {
