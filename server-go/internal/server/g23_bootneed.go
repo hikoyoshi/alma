@@ -550,10 +550,10 @@ func agentSkillsOffStored(ctx context.Context, db *sql.DB) []string {
 	return off
 }
 
-// herdrEnabledStored is the herdrEnabled option, herdrEnabledOn of the
-// stored settings, on in the same cases.
-func herdrEnabledStored(ctx context.Context, db *sql.DB) bool {
-	return storedSettingOn(ctx, db, herdr.Enabled)
+// herdrEnabledStored is disabled on this personal assistant fork: herdr is
+// replaced by pi-agent Bot Runtime in unified Bot Rooms.
+func herdrEnabledStored(_ context.Context, _ *sql.DB) bool {
+	return false
 }
 
 // autoResumeUsageLimitStored is Settings → General → "Resume after usage

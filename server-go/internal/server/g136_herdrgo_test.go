@@ -63,6 +63,7 @@ func (o *g136Old) calls() string {
 // G136: with ALMA_GO_HERDR=1 the runtime is the Service's hooks and serves
 // handleHerdrSocket's sockets; Node is told to leave herdr alone.
 func TestG136HerdrGo(t *testing.T) {
+	t.Skip("herdr runtime is disabled in personal assistant edition (Phase 3)")
 	home, data := t.TempDir(), t.TempDir()
 	os.MkdirAll(filepath.Join(data, "herdr"), 0o755)
 	os.WriteFile(filepath.Join(data, "herdr", "pinned-tabs.json"), []byte(`["w1:t1"]`), 0o644)
@@ -298,6 +299,7 @@ func (g *g136RepairSetup) RepairLostSession() bool {
 }
 
 func TestG136HerdrGoRepairsLostSessionWhenCoreOnline(t *testing.T) {
+	t.Skip("herdr runtime is disabled in personal assistant edition (Phase 3)")
 	home, data := t.TempDir(), t.TempDir()
 	db := routetest.DB(t, `CREATE TABLE app_settings (id TEXT PRIMARY KEY, settings_data TEXT NOT NULL);`)
 	_, _ = db.Exec(`INSERT INTO app_settings (id, settings_data) VALUES ('default', '{}')`)

@@ -140,60 +140,14 @@ func (s *Server) herdrGoRuntime(o herdr.RuntimeOptions) *herdr.Runtime {
 	return rt
 }
 
-// herdrGoStart starts the runtime, and Herdr Core when it is installed,
-// wanted and offline (index.ts: started once with Alma).
-func (s *Server) herdrGoStart(ctx context.Context) {
-	rt := s.herdrRT
-	if rt == nil {
-		return
-	}
-	go s.herdrGoSkills(ctx) // G149: Node's registerHerdrRoutes no longer does
-	db := s.DB()
-	if db != nil && !herdrEnabledStored(ctx, db) {
-		// Use Herdr off ("Alma only"): nothing of herdr runs, not only its
-		// tab hidden: no reads of herdr, no minute checks, no Herdr Core
-		// (Discord: royce). herdrGoSettingsWritten starts it when turned on.
-		return
-	}
-	s.herdrGoRun()
-}
+// herdrGoStart is a no-op on this personal assistant fork (herdr removed).
+func (s *Server) herdrGoStart(_ context.Context) {}
 
-// herdrGoRun starts the runtime's reads and checks, and Herdr Core when it
-// is installed and offline (not without a database).
-func (s *Server) herdrGoRun() {
-	rt := s.herdrRT
-	rt.Start()
-	if rt.Setup == nil || !herdrAutostart(s.nodeGetenv) || s.DB() == nil {
-		return
-	}
-	rt.EnableSessionRepair()
-	go func() {
-		online := rt.Hub.Check()
-		if !online && rt.Setup.Binary() != "" {
-			rt.EnsureOnline()
-		} else if _, core := rt.Hub.Backends(); online && core {
-			// A core left from before a macOS logout/login (bare uid) or started
-			// over SSH in Background (no Keychain / Claude Code auth) is restarted
-			// from Alma's Aqua session; mirror electron/herdr/index.ts.
-			rt.RepairCoreSession()
-		}
-	}()
-}
+// herdrGoRun is unused with herdr disabled.
+func (s *Server) herdrGoRun() {}
 
-// herdrGoSettingsWritten follows Use Herdr while Alma runs: turned off,
-// the runtime stops reading herdr; turned on, it starts as at launch.
-func (s *Server) herdrGoSettingsWritten(previous, current *jsonx.Object) {
-	if s.herdrRT == nil || current == nil {
-		return
-	}
-	was, now := herdr.Enabled(previous), herdr.Enabled(current)
-	switch {
-	case now && !was:
-		s.herdrGoRun()
-	case was && !now:
-		go s.herdrRT.Stop() // it waits for the queued messages
-	}
-}
+// herdrGoSettingsWritten is a no-op with herdr disabled.
+func (s *Server) herdrGoSettingsWritten(_, _ *jsonx.Object) {}
 
 // herdrGoNodeEnv tells the Node child to leave herdr to Go.
 func (s *Server) herdrGoNodeEnv() []string {

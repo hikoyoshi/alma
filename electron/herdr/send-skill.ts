@@ -242,10 +242,9 @@ export function installManagedSkill(name: string, text: string, dirs = agentSkil
     return written;
 }
 
-/** Settings → General → "Use Herdr" (general.herdrEnabled), on unless turned off: off, Alma does not start Herdr Core. */
-export function herdrEnabledOn(settings: unknown): boolean {
-    const general = (settings as { general?: { herdrEnabled?: unknown } } | null | undefined)?.general;
-    return general?.herdrEnabled !== false;
+/** Herdr is disabled on this personal assistant fork; use pi-agent bots in Bot Rooms instead. */
+export function herdrEnabledOn(_settings: unknown): boolean {
+    return false;
 }
 
 /**

@@ -70,7 +70,7 @@ data class AppSettings(
      *  general.herdrEnabled, each on unless set false; desktop hds_off.go).
      *  Alma can't be off while herdr is off too. */
     val almaEnabled: Boolean = true,
-    val herdrEnabled: Boolean = true,
+    val herdrEnabled: Boolean = false,
     /** Settings → General → Features to show: the ids unchecked there
      *  (general.hiddenFeatures; settings/Features.kt). */
     val hiddenFeatures: List<String> = emptyList(),
@@ -101,9 +101,8 @@ data class AppSettings(
             muteLeadChildNotifications = json?.get("ui")?.get("muteLeadChildNotifications")?.bool ?: true,
             notifyLeadChildNeedsYou = json?.get("ui")?.get("notifyLeadChildNeedsYou")?.bool ?: true,
             companion = json?.get("chat")?.get("companionEnabled")?.bool ?: true,
-            herdrEnabled = json?.get("general")?.get("herdrEnabled")?.bool ?: true,
-            almaEnabled = (json?.get("general")?.get("almaEnabled")?.bool ?: true) ||
-                json?.get("general")?.get("herdrEnabled")?.bool == false,
+            herdrEnabled = false,
+            almaEnabled = true,
             hiddenFeatures = json?.get("general")?.get("hiddenFeatures")?.array?.mapNotNull { it.string } ?: emptyList(),
             toolModel = json?.get("toolModel")?.get("model")?.string?.ifEmpty { null },
             translationModel = json?.get("liveTranslation")?.get("model")?.string?.ifEmpty { null },

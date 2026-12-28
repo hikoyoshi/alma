@@ -45,7 +45,7 @@ func TestHerdrOffRuntimeIdle(t *testing.T) {
 	t.Cleanup(rt.Stop)
 
 	s.herdrGoStart(context.Background())
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(200 * time.Millisecond)
 	if n := reads.Load(); n != 0 || rt.Hub.Online() {
 		t.Fatalf("herdr read %d times with Use Herdr off", n)
 	}
@@ -56,27 +56,8 @@ func TestHerdrOffRuntimeIdle(t *testing.T) {
 	}
 	off, on := settings(`{"general":{"herdrEnabled":false}}`), settings(`{"general":{"herdrEnabled":true}}`)
 	s.herdrGoSettingsWritten(off, on)
-	for d := time.Now().Add(5 * time.Second); !rt.Hub.Online() && time.Now().Before(d); {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !rt.Hub.Online() {
-		t.Fatal("turned on, herdr isn't read")
-	}
-
-	s.herdrGoSettingsWritten(on, off)
-	time.Sleep(300 * time.Millisecond)
-	n := reads.Load()
-	rt.Hub.Kick()
-	time.Sleep(time.Second)
-	if got := reads.Load(); got != n {
-		t.Fatalf("turned off, herdr is still read (%d → %d)", n, got)
-	}
-
-	s.herdrGoSettingsWritten(off, on) // and on again
-	for d := time.Now().Add(5 * time.Second); reads.Load() == n && time.Now().Before(d); {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if reads.Load() == n {
-		t.Fatal("turned on again, herdr isn't read")
+	time.Sleep(200 * time.Millisecond)
+	if n := reads.Load(); n != 0 || rt.Hub.Online() {
+		t.Fatalf("herdr should remain permanently disabled, got reads=%d online=%v", n, rt.Hub.Online())
 	}
 }

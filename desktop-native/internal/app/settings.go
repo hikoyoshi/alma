@@ -519,10 +519,10 @@ var settingsDefaults = map[string]any{
 	"general.systemNotifications": false, // hdn_notify.go: macOS shows the card
 
 	"general.keepAwakeWhileAgentsWork":  true, // ux22_awake.go: default on
-	"general.installAgentSkills":        true, // electron/herdr/send-skill.ts: default on
-	"general.herdrRecaps":               true, // electron/herdr/send-skill.ts recapsOn: default on
-	"general.autoResumeUsageLimit":      true, // electron/herdr/send-skill.ts autoResumeUsageLimitOn: default on
-	"general.herdrEnabled":              true, // hds_off.go: default on
+	"general.installAgentSkills":        false, // herdr disabled on personal fork
+	"general.herdrRecaps":               false,
+	"general.autoResumeUsageLimit":      false,
+	"general.herdrEnabled":              false, // hds_off.go: disabled on personal fork
 	"general.herdrShowPermissionButton": true, // hds_perm.go: default on (Discord: Ian)
 	"general.herdrDefaultAgent":         "",   // hds_default_agent.go: ask every time by default (X: @DesperateGuts)
 	"general.almaEnabled":               true, // hds_off.go: default on

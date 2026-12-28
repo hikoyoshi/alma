@@ -83,8 +83,8 @@ struct AppSettings: Sendable, Equatable {
         folding = ActivityFolding(json)
         spaces = SidebarSpace.decode(json?["ui"]?["sidebarSpaces"])
         companion = json?["chat"]?["companionEnabled"]?.bool ?? true
-        herdrEnabled = json?["general"]?["herdrEnabled"]?.bool ?? true
-        almaEnabled = (json?["general"]?["almaEnabled"]?.bool ?? true) || !herdrEnabled
+        herdrEnabled = false
+        almaEnabled = true
         hiddenFeatures = json?["general"]?["hiddenFeatures"]?.array?.compactMap(\.string) ?? []
         toolModel = json?[BackgroundModel.tool.group]?["model"]?.string.flatMap { $0.isEmpty ? nil : $0 }
         translationModel = json?[BackgroundModel.translation.group]?["model"]?.string.flatMap { $0.isEmpty ? nil : $0 }

@@ -78,14 +78,14 @@ func TestHerdrOfferGateSettings(t *testing.T) {
 		data         string
 		herdr, board bool
 	}{
-		{"", true, true},
-		{`{}`, true, true},
-		{`not json`, true, true},
+		{"", false, false},
+		{`{}`, false, false},
+		{`not json`, false, false},
 		{`{"general":{"herdrEnabled":false}}`, false, false},
-		{`{"general":{"herdrEnabled":true},"chat":{"coderAgentProviderId":"__builtin__"}}`, false, true},
-		{`{"chat":{"coderAgentProviderId":"__auto__"}}`, true, true},
-		{`{"chat":{"coderAgentProviderId":" __builtin__"}}`, true, true}, // === '__builtin__'
-		{`{"chat":"x"}`, true, true},
+		{`{"general":{"herdrEnabled":true},"chat":{"coderAgentProviderId":"__builtin__"}}`, false, false},
+		{`{"chat":{"coderAgentProviderId":"__auto__"}}`, false, false},
+		{`{"chat":{"coderAgentProviderId":" __builtin__"}}`, false, false},
+		{`{"chat":"x"}`, false, false},
 	} {
 		db.Exec(`DELETE FROM app_settings`)
 		if c.data != "" {

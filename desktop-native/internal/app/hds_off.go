@@ -4,7 +4,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/yetone/alma/desktop-native/internal/herdr"
-	"github.com/yetone/alma/desktop-native/internal/i18n"
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
@@ -24,52 +23,34 @@ import (
 // choice in Settings (hdsMode), so the two are never off together; a
 // settings file that has them so anyway keeps Alma.
 
-// hdsHerdrOn is this computer's setting, on unless it is false; a remote
-// chat's is this computer's too. Its notifications and Dock badge follow
-// it; the sidebar's tabs and the routes they gate follow hdsShownUse.
+// hdsHerdrOn is permanently false on this personal assistant fork (herdr removed;
+// pi-agent runs directly inside unified Bot Rooms).
 func (a *App) hdsHerdrOn() bool {
-	return a.rcRoot().settingAt("general.herdrEnabled") != false
+	return false
 }
 
-// hdsAlmaOn is general.almaEnabled, on unless it is false, or Herdr is
-// off as well.
+// hdsAlmaOn is always true on this personal assistant fork.
 func (a *App) hdsAlmaOn() bool {
-	return a.rcRoot().settingAt("general.almaEnabled") != false || !a.hdsHerdrOn()
+	return true
 }
 
-// hdsUseOf is the Use two settings' values make: each on unless it is
-// false, and Alma on when Herdr is off as well.
-func hdsUseOf(alma, herdrV any) [2]bool {
-	herdrOn := herdrV != false
-	return [2]bool{alma != false || !herdrOn, herdrOn}
+// hdsUseOf locks every host to Alma-only mode (no separate Herdr tab).
+func hdsUseOf(_, _ any) [2]bool {
+	return [2]bool{true, false}
 }
 
-// hdsShownUse is the Use of the computer the window shows. With both
-// sides on one computer (rcSyncHostOn) and that computer another one, it
-// is that computer's own Use, read with its chat settings
-// (rcLoadChatSettings): this computer set to Alma only had taken the
-// Herdr tab away from the other computer's window too, though that
-// computer still used both (Discord: -。-). This computer's otherwise,
-// and until the other's is read.
+// hdsShownUse always keeps Alma on and Herdr off.
 func (a *App) hdsShownUse() (almaOn, herdrOn bool) {
-	r := a.rcRoot()
-	if sel := r.rc.sel; sel != "" && sel != herdr.LocalHostID && r.rcSyncHostOn() {
-		if k := r.rc.kids[sel]; k != nil && k.rc.hostUse != nil {
-			return k.rc.hostUse[0], k.rc.hostUse[1]
-		}
-	}
-	return a.hdsAlmaOn(), a.hdsHerdrOn()
+	return true, false
 }
 
 // hdsShownAlmaOn and hdsShownHerdrOn are hdsShownUse's halves.
 func (a *App) hdsShownAlmaOn() bool {
-	on, _ := a.hdsShownUse()
-	return on
+	return true
 }
 
 func (a *App) hdsShownHerdrOn() bool {
-	_, on := a.hdsShownUse()
-	return on
+	return false
 }
 
 // hdsOnScreen: route is Remote Desktop's side, which stays.
@@ -78,8 +59,7 @@ func hdsOnScreen(route string) bool {
 	return screen
 }
 
-// hdsAlmaRoute: route is one of Alma's side (a chat, a new chat, Team, a
-// date page), which Herdr only sends to Herdr's.
+// hdsAlmaRoute: route is one of Alma's side.
 func hdsAlmaRoute(route string) bool { return !herdr.IsAgentsPath(route) }
 
 // The choices of Settings → General → Use.
@@ -106,32 +86,5 @@ func hdsModeSettings(mode string) (almaOn, herdrOn bool) {
 	return mode != hdsModeHerdr, mode != hdsModeAlma
 }
 
-// hdsModeRow is Settings → General → Use: one choice of three rather than
-// two switches, so Alma and Herdr are never both off.
-func (a *App) hdsModeRow(c *ui.Context, p *theme.Palette) {
-	s := &a.sw
-	T := i18n.T
-	cur := hdsMode(s.get("general.almaEnabled") != false, s.get("general.herdrEnabled") != false)
-	var reset func()
-	if !s.atDefault("general.almaEnabled") || !s.atDefault("general.herdrEnabled") {
-		reset = func() {
-			s.resetPath("general.almaEnabled")
-			s.resetPath("general.herdrEnabled")
-		}
-	}
-	a2Mark(c, p, "settings-general-herdr", sRowOf(c.Key("general.herdrEnabled"), p, sRowSpec{
-		title: T("settings.general.use.title", "Use"),
-		reset: reset,
-		control: func() {
-			if v, ok := s.rowSelect(c, p, "use-mode", cur, []selOpt{
-				{hdsModeBoth, T("settings.general.use.both", "Alma and Herdr")},
-				{hdsModeAlma, T("settings.general.use.almaOnly", "Alma only")},
-				{hdsModeHerdr, T("settings.general.use.herdrOnly", "Herdr only")},
-			}); ok && v != cur {
-				almaOn, herdrOn := hdsModeSettings(v)
-				s.set("general.almaEnabled", almaOn)
-				s.set("general.herdrEnabled", herdrOn)
-			}
-		},
-	}))
-}
+// hdsModeRow is hidden on this personal assistant fork (Herdr removed).
+func (a *App) hdsModeRow(_ *ui.Context, _ *theme.Palette) {}

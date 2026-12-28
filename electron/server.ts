@@ -9349,8 +9349,8 @@ export class APIServer {
         registerHerdrComputerRoutes(this.app, iabNativeHost);
         // herdr counts a pane in the Worktree folder setting's folder as a worktree, as in ~/alma/worktrees.
         setWorktreesDirSettingSource(() => worktreesDirSetting(parseStoredSettings(databaseService.getSettings())));
-        // herdr's coding agents on the phone (see electron/herdr).
-        registerHerdrRoutes(this.app, {
+        // Herdr is disabled on this personal assistant fork; pi-agent integrates directly via Bot Rooms.
+        if (false) registerHerdrRoutes(this.app, {
             dataDir: path.join(app?.getPath ? app.getPath('userData') : process.cwd(), 'herdr'),
             onAgentNeedsYou: firePhoneAgentNotification,
             onLiveActivity: push => mobilePush?.updateActivity(push),

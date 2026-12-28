@@ -77,9 +77,10 @@ func hdsAgentsMissing(st herdr.State) bool {
 	return false
 }
 
-// hdsAgentsSetting draws the Coding agents row for this computer; nothing
-// when its Alma can't tell which agents it has.
+// hdsAgentsSetting is hidden on this personal assistant fork (herdr removed;
+// pi-agent is configured inside Settings → Bots).
 func (a *App) hdsAgentsSetting(c *ui.Context, p *theme.Palette) {
+	return
 	o := &a.hds.ob
 	o.init()
 	var store *herdr.Store
