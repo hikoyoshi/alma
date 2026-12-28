@@ -43,7 +43,7 @@ const __ptcDirname = path.dirname(fileURLToPath(import.meta.url));
 // subagent that must render in the UI tree with its own streaming; wrapping it in
 // run_script hides all of that and saves no tokens (a single heavy call has
 // nothing to aggregate). The model should call these directly.
-const PTC_TOOL_DENYLIST = new Set(['run_script', 'ToolSearch', 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart', 'Task', 'AttemptCompletion']);
+const PTC_TOOL_DENYLIST = new Set(['run_script', 'ToolSearch', 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart', 'a2uiSurface', 'Task', 'AttemptCompletion']);
 
 /**
  * Is this tool DELIBERATELY withheld from run_script? Only these tools should get

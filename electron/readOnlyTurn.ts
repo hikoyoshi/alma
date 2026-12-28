@@ -13,7 +13,7 @@
 export const READ_ONLY_TOOL_KEYS = ['Read', 'Grep', 'Glob'] as const;
 
 /** All a read-only turn may hold: reading, and the in-chat charts and widgets it answers with. */
-const READ_ONLY_ALLOWED = new Set<string>([...READ_ONLY_TOOL_KEYS, 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart']);
+const READ_ONLY_ALLOWED = new Set<string>([...READ_ONLY_TOOL_KEYS, 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart', 'a2uiSurface']);
 
 export const READ_ONLY_TURN_PROMPT =
     '\n\n# Side question\nThis is a side question asked beside the main conversation, not a task. Answer it from the conversation so far; you may read files to answer. Do not run commands, change files, or start any work — if the question asks for that, say it belongs in the main conversation.';

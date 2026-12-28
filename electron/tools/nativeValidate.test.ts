@@ -38,7 +38,7 @@ import {
     chromeRelayUploadTool,
 } from './chromeRelay';
 import { editTool, hashlineEditTool } from './edit';
-import { barChartTool, pieChartTool, widgetReadmeTool, widgetRendererTool } from './generativeUI';
+import { a2uiSurfaceTool, barChartTool, pieChartTool, widgetReadmeTool, widgetRendererTool } from './generativeUI';
 import { globTool } from './glob';
 import { grepTool } from './grep';
 import { killShellTool } from './killShell';
@@ -83,6 +83,7 @@ const tools = {
     widgetRenderer: widgetRendererTool,
     pieChart: pieChartTool,
     barChart: barChartTool,
+    a2uiSurface: a2uiSurfaceTool,
     Skill: skillTool,
     ToolSearch: toolSearchTool,
     SlashCommand: slashCommandTool,

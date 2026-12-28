@@ -53,7 +53,7 @@ func browserKind(kind string) bool {
 // nativeNeedsRoot: the kinds that work in the turn's local workspace.
 func nativeNeedsRoot(kind string) bool {
 	switch kind {
-	case "AttemptCompletion", "widgetRenderer", "pieChart", "barChart", "widgetReadme", "Skill", "ToolSearch", "AskUserQuestion", "TaskOutput", "Task",
+	case "AttemptCompletion", "widgetRenderer", "pieChart", "barChart", "a2uiSurface", "widgetReadme", "Skill", "ToolSearch", "AskUserQuestion", "TaskOutput", "Task",
 		"PresentationListDesigns", "PresentationListLayouts", "PresentationListIcons", "run_script":
 		return false
 	}
@@ -232,7 +232,7 @@ func (t *turn) execNative(def nodebridge.TurnTool, input any, opts ai.ToolExecut
 			}
 			run = func(context.Context) (any, error) { return nativeKillShell(in) }
 		}
-	case "AttemptCompletion", "widgetRenderer", "pieChart", "barChart", "widgetReadme":
+	case "AttemptCompletion", "widgetRenderer", "pieChart", "barChart", "a2uiSurface", "widgetReadme":
 		run = func(c context.Context) (any, error) { return genUIRun(kind, in) }
 	case "PresentationListDesigns", "PresentationListLayouts", "PresentationListIcons":
 		out, ok := presentationRun(kind, in)

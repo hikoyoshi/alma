@@ -38,6 +38,7 @@ func TestGenUIRun(t *testing.T) {
 		{"widgetRenderer", `{"title":"a","description":"b","html":"<p>"}`, `{"rendered":true}`},
 		{"pieChart", `{"title":"a","description":"b","data":[{"label":"x","value":-0}]}`, `{"rendered":true}`},
 		{"barChart", `{"title":"a","description":"b","data":[]}`, `{"rendered":true}`},
+		{"a2uiSurface", `{"surfaceId":"s1","root":"r","components":[{"id":"r","type":"Text","text":"Hi"}]}`, `{"rendered":true}`},
 	} {
 		in, ok := nativeValidate(c.kind, decode(c.in))
 		if !ok {

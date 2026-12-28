@@ -131,8 +131,50 @@ export const barChartTool = tool({
     },
 });
 
+// ─── a2uiSurface ──────────────────────────────────────────────────────
+const a2uiSurfaceInputSchema = z
+    .object({
+        surfaceId: z.string().optional().describe('Unique ID for this A2UI surface (e.g. "email-approval", "daily-briefing")'),
+        title: z.string().optional().describe('Optional short title shown above the A2UI card'),
+        description: z.string().optional().describe('Optional one-sentence subtitle'),
+        root: z.string().optional().describe('Root component ID (defaults to "root" or first component)'),
+        components: z
+            .array(z.record(z.string(), z.unknown()))
+            .optional()
+            .describe(
+                'A2UI component adjacency list. Supports standard A2UI wrapped form ({id, component: {Text|Card|Column|Row|Button|TextField|TextArea|CheckBox|ChoicePicker|DateTimeInput|Slider|Table|Metric|Badge|KeyValue|Progress|Tabs|Divider: {...}}}) or compact flat form ({id, type, ...props}).'
+            ),
+        dataModel: z
+            .record(z.string(), z.unknown())
+            .optional()
+            .describe('Initial JSON data model bound to interactive inputs via JSON Pointer paths (e.g. "/draft/subject").'),
+        messages: z
+            .array(z.record(z.string(), z.unknown()))
+            .optional()
+            .describe('Optional standard A2UI message stream array (surfaceUpdate, dataModelUpdate, beginRendering, deleteSurface).'),
+    })
+    .passthrough();
+
+const a2uiSurfaceOutputSchema = z.object({
+    rendered: z.boolean().describe('Whether the A2UI surface was rendered'),
+});
+
+export const a2uiSurfaceTool = tool({
+    description:
+        'Render a live, interactive A2UI (Agent-to-UI) declarative surface inline in the chat or Bot Room. ' +
+        'Use for actionable cards, approval forms (e.g. confirm sending Gmail or creating a Calendar event), checklists, ' +
+        'status dashboards, and tables. Interactive inputs bind two-way to dataModel; clicking a Button sends a structured ' +
+        '[A2UI Action] userAction message back to continue the workflow.',
+    inputSchema: zodSchema(a2uiSurfaceInputSchema),
+    outputSchema: zodSchema(a2uiSurfaceOutputSchema),
+    execute: async () => {
+        return { rendered: true };
+    },
+});
+
 // go-bridge(turns): the Go turn runs these itself (server-go/internal/turns/genui.go).
 tagNativeTool(widgetReadmeTool, 'widgetReadme');
 tagNativeTool(widgetRendererTool, 'widgetRenderer');
 tagNativeTool(pieChartTool, 'pieChart');
 tagNativeTool(barChartTool, 'barChart');
+tagNativeTool(a2uiSurfaceTool, 'a2uiSurface');

@@ -23,6 +23,7 @@ const FULL_CATALOG = new Set<string>([
     'widgetRenderer',
     'pieChart',
     'barChart',
+    'a2uiSurface',
     ...Array.from({ length: 130 }, (_, i) => `mcp__server__tool_${i}`), // ~130 MCP tools → 149 total
 ]);
 
@@ -52,7 +53,7 @@ describe('buildInitialActiveTools (PM-011 regression)', () => {
         expect(active.has('ToolSearch')).toBe(true);
         expect(active.has('Bash')).toBe(true);
         expect(active.has('Read')).toBe(true);
-        for (const t of ['AskUserQuestion', 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart']) expect(active.has(t)).toBe(false);
+        for (const t of ['AskUserQuestion', 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart', 'a2uiSurface']) expect(active.has(t)).toBe(false);
     });
 
     it('includes the selected tools plus the always-on extras', () => {

@@ -31,6 +31,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/yetone/alma/server-go/ai/provider"
+	"github.com/yetone/alma/server-go/internal/a2ui"
 	"github.com/yetone/alma/server-go/internal/acphost"
 	"github.com/yetone/alma/server-go/internal/acproutes"
 	"github.com/yetone/alma/server-go/internal/acpsession"
@@ -1779,6 +1780,7 @@ func New(cfg Config) *Server {
 	gallery.Register(r, s.DB)
 	gallery.RegisterCache(r, s.cfg.DataDir) // B32
 	genui.Register(r) // B32
+	a2ui.Register(r, nil)
 	s.GoogleWorkspace = &googleworkspace.Service{DataDir: s.cfg.DataDir, PublicPort: s.cfg.PublicPort}
 	googleworkspace.Register(r, s.GoogleWorkspace)
 	// B36: the Responses / Anthropic proxy routes over Chat Completions

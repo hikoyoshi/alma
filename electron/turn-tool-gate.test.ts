@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gateChosenTools, toolsChosen } from './turn-tool-gate';
 
 const catalog = Object.fromEntries(
-    ['ToolSearch', 'AskUserQuestion', 'widgetRenderer', 'widgetReadme', 'pieChart', 'barChart', 'Write', 'Read', 'Bash', 'BashOutput', 'KillShell', 'WebSearch', 'Skill'].map(n => [n, n])
+    ['ToolSearch', 'AskUserQuestion', 'widgetRenderer', 'widgetReadme', 'pieChart', 'barChart', 'a2uiSurface', 'Write', 'Read', 'Bash', 'BashOutput', 'KillShell', 'WebSearch', 'Skill'].map(n => [n, n])
 );
 
 describe('turn tool gate', () => {
@@ -15,7 +15,7 @@ describe('turn tool gate', () => {
 
     it('leaves nothing callable but the display tools when every box is cleared', () => {
         const r = gateChosenTools(catalog, ['ToolSearch', 'AskUserQuestion', 'Write'], { toolKeys: [], skillRequiredTools: [], artifacts: false });
-        expect(Object.keys(r.catalog).sort()).toEqual(['AskUserQuestion', 'barChart', 'pieChart', 'widgetReadme', 'widgetRenderer']);
+        expect(Object.keys(r.catalog).sort()).toEqual(['AskUserQuestion', 'a2uiSurface', 'barChart', 'pieChart', 'widgetReadme', 'widgetRenderer']);
         expect(r.activeTools).not.toContain('ToolSearch');
         expect(r.activeTools).not.toContain('Write');
     });

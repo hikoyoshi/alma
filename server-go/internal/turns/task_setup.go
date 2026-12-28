@@ -65,7 +65,7 @@ func taskSetupSteps(rec, tpl *jsjson.Object) int {
 // ptcToolDenylist is ptcExecutorTool.ts's PTC_TOOL_DENYLIST.
 var ptcToolDenylist = map[string]bool{
 	"run_script": true, "ToolSearch": true, "widgetReadme": true, "widgetRenderer": true,
-	"pieChart": true, "barChart": true, "Task": true, "AttemptCompletion": true,
+	"pieChart": true, "barChart": true, "a2uiSurface": true, "Task": true, "AttemptCompletion": true,
 }
 
 // ptcDescription is ptcExecutorTool.ts's buildDescription.

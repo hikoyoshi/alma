@@ -18,7 +18,7 @@ import (
 )
 
 // bpgTools is the registry setupDefaultGenerativeUIComponents fills.
-var bpgTools = map[string]bool{"widgetRenderer": true, "pieChart": true, "barChart": true}
+var bpgTools = map[string]bool{"widgetRenderer": true, "pieChart": true, "barChart": true, "a2uiSurface": true}
 
 // bpgIsTool is isGenerativeUITool for a part's tool name.
 func bpgIsTool(name string) bool { return bpgTools[name] }
@@ -261,6 +261,8 @@ func (a *App) bpGenUI(c *ui.Context, p *theme.Palette, m *api.Message, pt *api.P
 			bpChartBar(c, p, in)
 		case "widgetRenderer":
 			a.bpWidget(c, p, key, in, streaming)
+		case "a2uiSurface":
+			a.bpA2UI(c, p, key, in, streaming)
 		}
 	})
 	return true

@@ -39,6 +39,8 @@ const (
 	nvUUID      // z.string().uuid()
 	nvNodeOnly  // a key Go leaves to Node: present, the whole input goes there
 	nvObj       // z.object(item): its keys in order, unknown ones stripped
+	nvAnyObj    // z.record(z.string(), z.unknown())
+	nvAnyArray  // z.array(z.record(z.string(), z.unknown()))
 )
 
 type nvField struct {
@@ -269,6 +271,15 @@ var nativeSchemas = map[string][]nvField{
 		nvStr("description"),
 		{name: "data", kind: nvObjArray, item: []nvField{nvStr("label"), {name: "value", kind: nvNumber}}},
 	},
+	"a2uiSurface": []nvField{
+		nvOpt(nvStr("surfaceId")),
+		nvOpt(nvStr("title")),
+		nvOpt(nvStr("description")),
+		nvOpt(nvStr("root")),
+		nvOpt(nvField{name: "components", kind: nvAnyArray}),
+		nvOpt(nvField{name: "dataModel", kind: nvAnyObj}),
+		nvOpt(nvField{name: "messages", kind: nvAnyArray}),
+	},
 }
 
 // nativePassThrough are the tools whose inputSchema is a bare jsonSchema()
@@ -447,6 +458,20 @@ func (f nvField) check(x any) (any, bool) {
 		return out, true
 	case nvObj:
 		return nvObject(f.item, x)
+	case nvAnyObj:
+		o, ok := x.(*jsjson.Object)
+		return o, ok && o != nil
+	case nvAnyArray:
+		a, ok := x.([]any)
+		if !ok {
+			return nil, false
+		}
+		for _, e := range a {
+			if o, ok := e.(*jsjson.Object); !ok || o == nil {
+				return nil, false
+			}
+		}
+		return a, true
 	}
 	return nil, false
 }

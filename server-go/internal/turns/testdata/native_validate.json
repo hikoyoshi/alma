@@ -107,6 +107,15 @@
       "description",
       "data"
     ],
+    "a2uiSurface": [
+      "surfaceId",
+      "title",
+      "description",
+      "root",
+      "components",
+      "dataModel",
+      "messages"
+    ],
     "Skill": [
       "skill"
     ],

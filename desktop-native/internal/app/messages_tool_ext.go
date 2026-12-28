@@ -143,6 +143,9 @@ func (a *App) msgToolDetailAfter(c *ui.Context, p *theme.Palette, pt *api.Part) 
 // msgTextPart draws text part idx of an assistant message; true when it
 // handled it (tool placeholder lines, artifact markers).
 func (a *App) msgTextPart(c *ui.Context, p *theme.Palette, ts *threadState, m *api.Message, idx int, live bool) bool {
+	if a.msgTextWithA2UI(c, p, ts, m, idx, live) {
+		return true
+	}
 	return a.msgTextWithArtifacts(c, p, ts, m, idx, live)
 }
 

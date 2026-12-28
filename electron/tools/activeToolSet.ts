@@ -19,7 +19,7 @@
 
 /** Tools always exposed regardless of per-turn selection. ToolSearch is mandatory —
  * it's how the model reaches everything NOT in the initial active set. */
-export const ALWAYS_ACTIVE_TOOL_KEYS = ['ToolSearch', 'AskUserQuestion', 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart'] as const;
+export const ALWAYS_ACTIVE_TOOL_KEYS = ['ToolSearch', 'AskUserQuestion', 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart', 'a2uiSurface'] as const;
 
 /** A headless run (`alma run`) has no chat to draw widgets in and nobody to
  * answer a question, so only ToolSearch is always on there. */

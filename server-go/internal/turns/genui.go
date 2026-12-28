@@ -59,7 +59,7 @@ func genUIRun(kind string, in *jsjson.Object) (any, error) {
 		r, _ := in.Get("result")
 		out.Set("success", true)
 		out.Set("result", r)
-	case "widgetRenderer", "pieChart", "barChart":
+	case "widgetRenderer", "pieChart", "barChart", "a2uiSurface":
 		out.Set("rendered", true)
 	case "widgetReadme":
 		v, _ := in.Get("modules")

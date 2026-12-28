@@ -36,7 +36,7 @@ const bpgPrelude = `(function(){
 var q = [], seq = 0, post = window.postMessage.bind(window);
 window._almaDrain = function() { var r = q; q = []; return JSON.stringify(r); };
 window.postMessage = function(d, o) {
-  if (d && typeof d === 'object' && (d.type === 'widget-resize' || d.type === 'send-prompt' || d.type === 'open-link')) {
+  if (d && typeof d === 'object' && (d.type === 'widget-resize' || d.type === 'send-prompt' || d.type === 'open-link' || d.type === 'a2ui-action')) {
     if (d.type === 'widget-resize') q = q.filter(function(x) { return x.type !== 'widget-resize'; });
     q.push(d);
     try { document.title = 'bpg:' + (++seq); } catch (e) {}
@@ -402,10 +402,11 @@ func (w *bpgWidget) viewNow() *mygo.WebView {
 
 // bpgMsg is a message the document posted to its parent.
 type bpgMsg struct {
-	Type   string   `json:"type"`
-	Height *float64 `json:"height"`
-	Text   string   `json:"text"`
-	URL    string   `json:"url"`
+	Type       string          `json:"type"`
+	Height     *float64        `json:"height"`
+	Text       string          `json:"text"`
+	URL        string          `json:"url"`
+	UserAction json.RawMessage `json:"userAction"`
 
 	ElementCount *int `json:"elementCount"` // az_genui.go
 }
@@ -440,6 +441,15 @@ func (w *bpgWidget) drain(v *mygo.WebView) {
 				}
 			case "send-prompt":
 				if t := strings.TrimSpace(m.Text); t != "" {
+					if w.prompt != nil {
+						w.prompt(t)
+					} else {
+						w.a.send(t)
+					}
+				}
+			case "a2ui-action":
+				if len(m.UserAction) > 0 {
+					t := a2uiFormatAction(m.UserAction)
 					if w.prompt != nil {
 						w.prompt(t)
 					} else {

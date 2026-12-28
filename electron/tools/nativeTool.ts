@@ -29,6 +29,7 @@ export function tagNativeTool<T extends object>(
         | 'widgetRenderer'
         | 'pieChart'
         | 'barChart'
+        | 'a2uiSurface'
         | 'Skill'
         | 'ToolSearch'
         | 'SlashCommand'
@@ -93,6 +94,7 @@ const WINDOWS_NATIVE_KINDS: ReadonlySet<string> = new Set([
     'widgetRenderer',
     'pieChart',
     'barChart',
+    'a2uiSurface',
     'AskUserQuestion',
     'PresentationListDesigns',
     'PresentationListLayouts',

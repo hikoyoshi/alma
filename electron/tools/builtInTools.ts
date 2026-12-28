@@ -44,7 +44,7 @@ import {
     chromeRelayCloseTabTool,
 } from './chromeRelay';
 // Screenshot is now a skill (uses Bash + screencapture), not a built-in tool
-import { widgetReadmeTool, widgetRendererTool, pieChartTool, barChartTool } from './generativeUI';
+import { widgetReadmeTool, widgetRendererTool, pieChartTool, barChartTool, a2uiSurfaceTool } from './generativeUI';
 import { askUserQuestionTool } from './askUserQuestion';
 import {
     presentationCreateTool,
@@ -115,6 +115,7 @@ const rawBuiltInTools = {
     widgetRenderer: widgetRendererTool,
     pieChart: pieChartTool,
     barChart: barChartTool,
+    a2uiSurface: a2uiSurfaceTool,
     // System
     AttemptCompletion: attemptCompletionTool,
     SlashCommand: slashCommandTool,
