@@ -316,16 +316,12 @@ func (m *Manager) getOrSpawn(threadID string, cfg Config, systemAppend string) (
 }
 
 func (m *Manager) spawn(threadID string, cfg Config, systemAppend, fp string) (*piProc, error) {
-	bin := cfg.Binary
-	if bin == "" {
-		bin = "pi"
-	}
-	resolved, err := exec.LookPath(bin)
+	resolved, prefixArgs, err := resolvePiCommand(cfg.Binary)
 	if err != nil {
-		return nil, fmt.Errorf("pi CLI %q not found in PATH: install @mariozechner/pi-coding-agent or set the pi binary path in Bot settings (%w)", bin, err)
+		return nil, err
 	}
 
-	args := []string{"--mode", "rpc", "--session", m.sessionPath(threadID)}
+	args := append(append([]string(nil), prefixArgs...), "--mode", "rpc", "--session", m.sessionPath(threadID))
 	if cfg.Provider != "" {
 		args = append(args, "--provider", cfg.Provider)
 	}
