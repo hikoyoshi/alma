@@ -15357,9 +15357,9 @@ Write it in the same language as the user's message (or the agent's reply if the
             toolEntries.push(['ToolSearch', builtInTools.ToolSearch]);
         }
 
-        // Auto-inject Generative UI tools (widgetReadme, widgetRenderer, pieChart, barChart)
-        // These are always available — the AI decides when to use them based on context
-        for (const guiTool of ['widgetReadme', 'widgetRenderer', 'pieChart', 'barChart'] as const) {
+        // Auto-inject Generative UI tools (widgetReadme, widgetRenderer, pieChart, barChart, a2uiSurface)
+        // These are always available — the AI decides when to use them based on natural language context
+        for (const guiTool of ['widgetReadme', 'widgetRenderer', 'pieChart', 'barChart', 'a2uiSurface'] as const) {
             if (!toolKeys.includes(guiTool)) {
                 toolEntries.push([guiTool, builtInTools[guiTool]]);
             }
@@ -19744,7 +19744,7 @@ Write it in the same language as the user's message (or the agent's reply if the
             nativeToolAllowed: (kind, cfg) =>
                 !nativeKindOnPlatform(kind)
                     ? false
-                    : kind === 'AttemptCompletion' || kind === 'widgetReadme' || kind === 'widgetRenderer' || kind === 'pieChart' || kind === 'barChart'
+                    : kind === 'AttemptCompletion' || kind === 'widgetReadme' || kind === 'widgetRenderer' || kind === 'pieChart' || kind === 'barChart' || kind === 'a2uiSurface'
                     ? true
                     : kind === 'WebFetch' || kind === 'WebSearch'
                       ? cfg.web !== undefined

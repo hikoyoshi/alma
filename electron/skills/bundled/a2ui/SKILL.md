@@ -1,17 +1,17 @@
 ---
 name: a2ui
-description: Render live, interactive A2UI (Agent-to-UI) declarative cards, approval forms, checklists, tables, and dashboards directly inside chat and Bot Rooms with two-way userAction callbacks. Use whenever the user benefits from interactive buttons, editable approval forms (e.g. confirm sending Gmail, creating a Calendar event), live status dashboards, or structured checklists.
-description-zh: "在聊天室與 Bot Room 中即時顯示互動式 A2UI 卡片、確認表單（如寄信／建行程確認）、待辦清單與儀表板，並支援雙向 userAction 回呼"
+description: Proactively render live, interactive declarative cards, editable forms, checklists, todo planners, multi-tab tables, surveys/pickers, KPI dashboards, and approval/confirmation dialogs directly inside chat and Bot Rooms with two-way button callbacks. Trigger AUTOMATICALLY from natural language — even when the user never mentions "A2UI" — whenever the user asks to create a form, checklist, weekly/daily planner, dashboard, interactive table, selection/voting card, or asks to draft/confirm an action (such as sending Gmail, creating a Calendar event, or approving a plan).
+description-zh: "依據自然語言自動判斷並即時渲染互動式卡片、表單、待辦清單、規劃表、確認對話（如寄信／建行程前確認）、多頁籤表格與儀表板，支援雙向按鈕回呼，無須使用者刻意提及 A2UI"
 ---
 
-# A2UI Live Interactive UI
+# A2UI Live Interactive UI (Automatic)
 
-Alma natively renders **A2UI** declarative UI surfaces across Desktop, Browser Web UI, and Mobile.
+Alma natively renders **A2UI** declarative UI surfaces across Desktop, Browser Web UI, and Mobile. **Proactively use A2UI automatically** whenever natural language calls for interactive controls (forms, checklists, planners, confirmation cards, dashboards, tabbed tables) — users should never have to say "use A2UI". Keep plain Q&A and prose explanations as regular Markdown.
 
 ## Two ways to emit an A2UI surface
 
-1. **Standard LLM Bots** — call the built-in `a2uiSurface` tool directly.
-2. **`pi` Agent Bots or Markdown replies** — emit a fenced ` ```a2ui ` code block containing JSON or A2UI JSONL messages (`surfaceUpdate`, `dataModelUpdate`, `beginRendering`).
+1. **Standard LLM Chats & Bots** — call the built-in `a2uiSurface` tool directly (always available).
+2. **`pi` Agent Bots, ACP Agents, or Markdown replies** — emit a fenced ` ```a2ui ` code block containing JSON or A2UI JSONL messages (`surfaceUpdate`, `dataModelUpdate`, `beginRendering`).
 
 ## Supported Components
 

@@ -161,10 +161,14 @@ const a2uiSurfaceOutputSchema = z.object({
 
 export const a2uiSurfaceTool = tool({
     description:
-        'Render a live, interactive A2UI (Agent-to-UI) declarative surface inline in the chat or Bot Room. ' +
-        'Use for actionable cards, approval forms (e.g. confirm sending Gmail or creating a Calendar event), checklists, ' +
-        'status dashboards, and tables. Interactive inputs bind two-way to dataModel; clicking a Button sends a structured ' +
-        '[A2UI Action] userAction message back to continue the workflow.',
+        'Render a live, interactive A2UI declarative card, form, checklist, dashboard, or tabbed table inline in the chat or Bot Room. ' +
+        'PROACTIVELY choose this tool automatically from natural language — even when the user does NOT mention "A2UI" — whenever the user asks for or benefits from: ' +
+        '(1) interactive forms, surveys, or editable inputs (e.g. drafting/confirming an email, calendar event, or settings), ' +
+        '(2) checklists, todo planners, or multi-tab schedules/tables, ' +
+        '(3) actionable approval/confirmation cards with clickable buttons before side-effecting actions, or ' +
+        '(4) live status/KPI dashboards with metrics and progress bars. ' +
+        'Keep simple Q&A, explanations, and code snippets as regular Markdown. ' +
+        'Interactive inputs bind two-way to dataModel; clicking a Button sends a structured [A2UI Action] userAction message back to continue the workflow.',
     inputSchema: zodSchema(a2uiSurfaceInputSchema),
     outputSchema: zodSchema(a2uiSurfaceOutputSchema),
     execute: async () => {

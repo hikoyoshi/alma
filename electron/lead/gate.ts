@@ -31,7 +31,7 @@ export function leadBashGate(threadId: string | null | undefined, command: strin
 export const LEAD_TOOL_KEYS = ['Bash', 'BashOutput', 'Skill', 'WebSearch', 'WebFetch', 'AskUserQuestion'] as const;
 
 /** All a lead's turn may hold: its tools, stopping its own shells, and the in-chat charts and widgets it reports with. */
-const LEAD_ALLOWED = new Set<string>([...LEAD_TOOL_KEYS, 'KillShell', 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart']);
+const LEAD_ALLOWED = new Set<string>([...LEAD_TOOL_KEYS, 'KillShell', 'widgetReadme', 'widgetRenderer', 'pieChart', 'barChart', 'a2uiSurface']);
 
 /**
  * A lead chat's turn tools, after every other gate: nothing that reads or

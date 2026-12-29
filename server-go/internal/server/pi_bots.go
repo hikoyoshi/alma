@@ -190,6 +190,12 @@ func (s *Server) resolvePiConfig(ctx context.Context, bot *bots.BotProfile) piru
 	return cfg
 }
 
+const piA2UIGuidance = "## Interactive UI (Automatic A2UI)\n" +
+	"You are running inside Alma, which natively renders fenced ```a2ui JSON blocks into live interactive cards, forms, checklists, tabs, tables, and dashboards with two-way button callbacks.\n" +
+	"- Proactively emit a ```a2ui block automatically from natural language — even when the user does NOT mention \"A2UI\" — whenever the response benefits from interactive UI: editable forms/drafts (e.g. confirming an email or calendar event before executing), todo checklists, multi-tab planners/tables, surveys/pickers, or KPI dashboards.\n" +
+	"- Keep ordinary Q&A, explanations, and code answers as normal Markdown.\n" +
+	"- Compact schema: {\"surfaceId\":\"id\",\"title\":\"Title\",\"root\":\"root\",\"dataModel\":{...},\"components\":[{\"id\":\"root\",\"type\":\"Card\",\"children\":[...]}]} using Card, Column, Row, Tabs, Text, Badge, Metric, Progress, Table, TextField, TextArea, CheckBox, ChoicePicker, DateTimeInput, Slider, Button (with action:{name,context} bound via {\"path\":\"/...\"}); clicking a button returns [A2UI Action: name]."
+
 func (s *Server) piSystemAppend(bot *bots.BotProfile, ephemeralContext string) string {
 	var sections []string
 	if s.Bots != nil && bot != nil {
@@ -197,6 +203,7 @@ func (s *Server) piSystemAppend(bot *bots.BotProfile, ephemeralContext string) s
 			sections = append(sections, soul)
 		}
 	}
+	sections = append(sections, piA2UIGuidance)
 	if strings.TrimSpace(ephemeralContext) != "" {
 		sections = append(sections, strings.TrimSpace(ephemeralContext))
 	}

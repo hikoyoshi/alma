@@ -100,7 +100,7 @@ export function getFinalResponseText(message: Pick<UIMessage, 'parts'> | null | 
     return after.join('\n').trim() || getAssistantResponseText(message);
 }
 
-const ROUTINE_CARD_TOOLS = new Set(['tool-widgetRenderer', 'tool-pieChart', 'tool-barChart']);
+const ROUTINE_CARD_TOOLS = new Set(['tool-widgetRenderer', 'tool-pieChart', 'tool-barChart', 'tool-a2uiSurface']);
 
 /**
  * The cards a turn drew: its finished widgetRenderer, pieChart and barChart
