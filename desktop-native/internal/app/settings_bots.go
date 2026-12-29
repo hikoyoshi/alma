@@ -40,6 +40,14 @@ type botsSettingsState struct {
 	soulOf        string // the bot whose SOUL.md soulDraft was read from
 	editPicker    botAvatarPickerState
 
+	// Pi Agent preflight onboarding & one-click install state
+	piSetup        api.PiSetupStatus
+	piSetupLoaded  bool
+	piSetupLoading bool
+	piInstalling   bool
+	piInstallErr   string
+	piInstallMsg   string
+
 	// The selected bot's Routines and Memory (bots_routines.go,
 	// bots_memory.go): a fresh state each when another bot is picked.
 	rt  *cronState
@@ -447,6 +455,10 @@ func (a *App) settingsBots(c *ui.Context, p *theme.Palette) {
 							}
 							if v, ok := a.sw.sSelect(c, p, "bot-runtime-"+selBot.ID, rtVal, runtimeOpts); ok {
 								st.editRuntime = v
+								if v == "pi" {
+									st.piSetupLoaded = false
+									a.botsCheckPiSetup(st)
+								}
 							}
 						})
 					})
@@ -462,6 +474,7 @@ func (a *App) settingsBots(c *ui.Context, p *theme.Palette) {
 								ui.Text(c, T("settings.bots.piModel", "Pi model:")).FontSize(textXs).TextColor(p.MutedForeground).Margin(0, 0, 0, 6)
 								g3ShellInput(c.Key("ed-pi-model"), p, &st.editPiModel, T("settings.bots.piModelPlaceholder", "Optional (e.g. anthropic/claude-sonnet-4-5)")).Grow(1).MinWidth(180)
 							})
+							a.botsPiOnboardingBox(c, p, st)
 						})
 					} else {
 						ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
@@ -1321,3 +1334,140 @@ func botsQualifyModel(models []api.Model, model string) string {
 	}
 	return model
 }
+
+func (a *App) botsCheckPiSetup(st *botsSettingsState) {
+	if a.client == nil || st.piSetupLoading {
+		return
+	}
+	st.piSetupLoading = true
+	bin := strings.TrimSpace(st.editPiBinary)
+	client := a.client
+	go func() {
+		res, err := client.PiRuntimeStatus(a.ctx, bin)
+		a.update(func() {
+			st.piSetupLoading = false
+			if err != nil {
+				st.piInstallErr = err.Error()
+				return
+			}
+			st.piSetup = res
+			st.piSetupLoaded = true
+			if res.LastInstallError != "" && st.piInstallErr == "" {
+				st.piInstallErr = res.LastInstallError
+			}
+		})
+	}()
+}
+
+func (a *App) botsInstallPi(st *botsSettingsState) {
+	if a.client == nil || st.piInstalling {
+		return
+	}
+	st.piInstalling = true
+	st.piInstallErr = ""
+	st.piInstallMsg = ""
+	bin := strings.TrimSpace(st.editPiBinary)
+	client := a.client
+	go func() {
+		res, err := client.InstallPiRuntime(a.ctx, bin)
+		a.update(func() {
+			st.piInstalling = false
+			if err != nil {
+				st.piInstallErr = err.Error()
+				a.botsCheckPiSetup(st)
+				return
+			}
+			st.piSetup = res
+			st.piSetupLoaded = true
+			st.piInstallMsg = i18n.T("settings.bots.piSetupInstallDone", "Pi CLI installed and ready to use.")
+		})
+	}()
+}
+
+func (a *App) botsPiOnboardingBox(c *ui.Context, p *theme.Palette, st *botsSettingsState) {
+	T := i18n.T
+	if !st.piSetupLoaded && !st.piSetupLoading && a.client != nil {
+		a.botsCheckPiSetup(st)
+	}
+
+	ui.Column(c.Key("pi-onboarding-box")).Margin(4, 0, 0, 0).Gap(6).Padding(10, 12).Radius(radiusMd).
+		Border(1, p.Border).Background(p.Muted.Alpha(.35)).Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+			d6Sm(c, p, T("settings.bots.piSetupHeading", "Pi Agent Setup Check"))
+			if d6SmButton(c.Key("pi-recheck"), p, btnOutline, T("settings.bots.piSetupRecheck", "Recheck"), st.piSetupLoading || st.piInstalling).Clicked() {
+				st.piInstallErr = ""
+				st.piInstallMsg = ""
+				a.botsCheckPiSetup(st)
+			}
+		})
+
+		if st.piSetupLoading && !st.piSetupLoaded {
+			d6Xs(c, p, T("settings.bots.piSetupChecking", "Checking Pi Agent environment…"))
+			return
+		}
+
+		s := st.piSetup
+
+		// 1. Node.js / npm
+		if s.NodeInstalled && s.NpmInstalled {
+			ui.Text(c, "✓ "+T("settings.bots.piSetupNodeOk", "Node.js / npm ready")).FontSize(textXs).TextColor(chEmerald)
+		} else {
+			ui.Text(c, "✗ "+T("settings.bots.piSetupNodeMissing", "Node.js / npm not found — install Node.js 20+ to enable auto-install.")).FontSize(textXs).TextColor(p.Destructive)
+		}
+
+		// 2. Pi CLI
+		if s.Installed {
+			cliLine := "✓ " + T("settings.bots.piSetupCliOk", "Pi CLI installed")
+			if s.Version != "" {
+				cliLine += " (" + s.Version + ")"
+			}
+			if s.ManagedInstall {
+				cliLine += " · " + T("settings.bots.piSetupManagedBadge", "Alma managed")
+			}
+			ui.Text(c, cliLine).FontSize(textXs).TextColor(chEmerald)
+			if s.BinaryPath != "" {
+				d6Xs(c, p, s.BinaryPath)
+			}
+		} else {
+			ui.Text(c, "! "+T("settings.bots.piSetupCliMissing", "Pi CLI (@mariozechner/pi-coding-agent) is not installed yet. Install it into Alma's local directory now? (No PATH change or restart needed.)")).FontSize(textXs).TextColor(p.Destructive)
+			ui.Row(c).AlignItems(ui.Center).Gap(8).Wrap().Children(func() {
+				btnLbl := T("settings.bots.piSetupInstallBtn", "Install Pi CLI Now")
+				if st.piInstalling || s.Installing {
+					btnLbl = T("settings.bots.piSetupInstalling", "Installing Pi CLI…")
+				}
+				if d6SmButton(c.Key("pi-install-now"), p, btnPrimary, btnLbl, st.piInstalling || s.Installing || !s.NpmInstalled).Clicked() {
+					a.botsInstallPi(st)
+				}
+				d6Xs(c, p, T("settings.bots.piSetupAutoNote", "Alma will also auto-install it automatically on your first message."))
+			})
+		}
+
+		// 3. Model Credentials (OAuth / Alma Providers / Env)
+		if s.AuthConfigured {
+			var sources []string
+			if len(s.PiOAuthProviders) > 0 {
+				sources = append(sources, "OAuth: "+strings.Join(s.PiOAuthProviders, ", "))
+			}
+			if len(s.AlmaProviders) > 0 {
+				sources = append(sources, "Alma: "+strings.Join(s.AlmaProviders, ", "))
+			}
+			if len(s.EnvProviders) > 0 {
+				sources = append(sources, "Env: "+strings.Join(s.EnvProviders, ", "))
+			}
+			authLine := "✓ " + T("settings.bots.piSetupAuthOk", "Model credentials ready")
+			if len(sources) > 0 {
+				authLine += " (" + strings.Join(sources, " · ") + ")"
+			}
+			ui.Text(c, authLine).FontSize(textXs).TextColor(chEmerald)
+		} else {
+			ui.Text(c, "! "+T("settings.bots.piSetupAuthMissing", "No model credentials detected yet — add an API key in Settings → Providers (auto-inherited), or run `pi` in your terminal and enter `/login` for subscription OAuth.")).FontSize(textXs).TextColor(p.Destructive)
+		}
+
+		if st.piInstallErr != "" {
+			ui.Text(c, st.piInstallErr).FontSize(textXs).TextColor(p.Destructive)
+		} else if st.piInstallMsg != "" {
+			ui.Text(c, st.piInstallMsg).FontSize(textXs).TextColor(chEmerald)
+		}
+	})
+}
+

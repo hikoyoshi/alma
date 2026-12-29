@@ -316,7 +316,7 @@ func (m *Manager) getOrSpawn(threadID string, cfg Config, systemAppend string) (
 }
 
 func (m *Manager) spawn(threadID string, cfg Config, systemAppend, fp string) (*piProc, error) {
-	resolved, prefixArgs, err := resolvePiCommand(cfg.Binary)
+	resolved, prefixArgs, err := m.resolveCommand(cfg.Binary)
 	if err != nil {
 		return nil, err
 	}

@@ -7,15 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/yetone/alma/server-go/internal/bots"
 	"github.com/yetone/alma/server-go/internal/dbrow"
+	"github.com/yetone/alma/server-go/internal/httpx"
 	"github.com/yetone/alma/server-go/internal/jsonx"
 	"github.com/yetone/alma/server-go/internal/msgtree"
 	"github.com/yetone/alma/server-go/internal/piruntime"
+	"github.com/yetone/alma/server-go/internal/router"
 )
 
 func (s *Server) piRuntime() *piruntime.Manager {
@@ -172,6 +175,15 @@ func (s *Server) startPiBotRoomTurn(ctx context.Context, bot *bots.BotProfile, o
 
 		turnCtx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
+
+		if err := mgr.EnsureInstalled(turnCtx, cfg.Binary, nil); err != nil {
+			log.Printf("[PiBot:%s] room lane %s install error: %v", bot.Slug, opts.ThreadID, err)
+			ev := jsonx.NewObject()
+			ev.Set("threadId", opts.ThreadID)
+			ev.Set("error", err.Error())
+			s.notifyBotsEvent("generation_error", ev)
+			return
+		}
 
 		res, err := mgr.RunTurn(turnCtx, piruntime.TurnRequest{
 			ThreadID:     opts.ThreadID,
@@ -357,43 +369,64 @@ func (s *Server) runPiBotDMTurn(bot *bots.BotProfile, threadID, prompt, sysAppen
 	turnCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 
-	res, err := s.piRuntime().RunTurn(turnCtx, piruntime.TurnRequest{
-		ThreadID:     threadID,
-		BotID:        bot.ID,
-		Prompt:       prompt,
-		SystemAppend: sysAppend,
-		Config:       cfg,
-		OnTextDelta: func(d string) {
+	var installBanner bool
+	installErr := s.piRuntime().EnsureInstalled(turnCtx, cfg.Binary, func(status string) {
+		mu.Lock()
+		installBanner = true
+		textBuf.Reset()
+		textBuf.WriteString(status)
+		mu.Unlock()
+		flush(true)
+	})
+	var res piruntime.TurnResult
+	var err error
+	if installErr != nil {
+		err = installErr
+	} else {
+		if installBanner {
 			mu.Lock()
-			textBuf.WriteString(d)
+			textBuf.Reset()
+			installBanner = false
 			mu.Unlock()
-			flush(false)
-		},
-		OnThinkingDelta: func(d string) {
-			mu.Lock()
-			thinkingBuf.WriteString(d)
-			mu.Unlock()
-			flush(false)
-		},
-		OnToolStart: func(tc piruntime.ToolCall) {
-			mu.Lock()
-			toolIdx[tc.ID] = len(tools)
-			tools = append(tools, tc)
-			mu.Unlock()
-			flush(true)
-		},
-		OnToolEnd: func(tc piruntime.ToolCall) {
-			mu.Lock()
-			if idx, ok := toolIdx[tc.ID]; ok {
-				tools[idx] = tc
-			} else {
+		}
+		res, err = s.piRuntime().RunTurn(turnCtx, piruntime.TurnRequest{
+			ThreadID:     threadID,
+			BotID:        bot.ID,
+			Prompt:       prompt,
+			SystemAppend: sysAppend,
+			Config:       cfg,
+			OnTextDelta: func(d string) {
+				mu.Lock()
+				textBuf.WriteString(d)
+				mu.Unlock()
+				flush(false)
+			},
+			OnThinkingDelta: func(d string) {
+				mu.Lock()
+				thinkingBuf.WriteString(d)
+				mu.Unlock()
+				flush(false)
+			},
+			OnToolStart: func(tc piruntime.ToolCall) {
+				mu.Lock()
 				toolIdx[tc.ID] = len(tools)
 				tools = append(tools, tc)
-			}
-			mu.Unlock()
-			flush(true)
-		},
-	})
+				mu.Unlock()
+				flush(true)
+			},
+			OnToolEnd: func(tc piruntime.ToolCall) {
+				mu.Lock()
+				if idx, ok := toolIdx[tc.ID]; ok {
+					tools[idx] = tc
+				} else {
+					toolIdx[tc.ID] = len(tools)
+					tools = append(tools, tc)
+				}
+				mu.Unlock()
+				flush(true)
+			},
+		})
+	}
 
 	if err != nil && !res.Stopped {
 		errText := err.Error()
@@ -555,13 +588,19 @@ func (s *Server) dispatchPiBackgroundTask(ctx context.Context, bot *bots.BotProf
 		defer cancel()
 
 		mgr := s.piRuntime()
-		res, err := mgr.RunTurn(bgCtx, piruntime.TurnRequest{
-			ThreadID:     bgThreadID,
-			BotID:        bot.ID,
-			Prompt:       prompt,
-			SystemAppend: sysAppend,
-			Config:       cfg,
-		})
+		var res piruntime.TurnResult
+		var err error
+		if installErr := mgr.EnsureInstalled(bgCtx, cfg.Binary, nil); installErr != nil {
+			err = installErr
+		} else {
+			res, err = mgr.RunTurn(bgCtx, piruntime.TurnRequest{
+				ThreadID:     bgThreadID,
+				BotID:        bot.ID,
+				Prompt:       prompt,
+				SystemAppend: sysAppend,
+				Config:       cfg,
+			})
+		}
 
 		status := "completed"
 		errText := ""
@@ -625,6 +664,68 @@ func (s *Server) dispatchPiBackgroundTask(ctx context.Context, bot *bots.BotProf
 			"runtime":  "pi",
 		},
 	}, nil
+}
+
+// registerPiRuntimeRoutes mounts preflight check and one-click install routes
+// for Pi Agent CLI (@mariozechner/pi-coding-agent).
+func (s *Server) registerPiRuntimeRoutes(r *router.Registry) {
+	const group = "pi-runtime"
+
+	r.Handle(http.MethodGet, "/api/pi-runtime/status", group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+		bin := strings.TrimSpace(req.URL.Query().Get("binary"))
+		st := s.piRuntime().CheckSetup(req.Context(), bin, s.enabledAlmaProviderNames(req.Context()))
+		httpx.JSON(w, req, http.StatusOK, st)
+		return nil
+	})
+
+	r.Handle(http.MethodPost, "/api/pi-runtime/install", group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+		var in struct {
+			Binary string `json:"binary"`
+		}
+		_ = json.Unmarshal(body, &in)
+		if err := s.piRuntime().InstallManaged(req.Context()); err != nil {
+			httpx.Error(w, req, http.StatusBadRequest, err.Error())
+			return nil
+		}
+		st := s.piRuntime().CheckSetup(req.Context(), strings.TrimSpace(in.Binary), s.enabledAlmaProviderNames(req.Context()))
+		httpx.JSON(w, req, http.StatusOK, st)
+		return nil
+	})
+}
+
+// enabledAlmaProviderNames returns deduplicated names/types of enabled Alma LLM
+// providers that have an API key configured (inherited automatically by pi CLI).
+func (s *Server) enabledAlmaProviderNames(ctx context.Context) []string {
+	s.openDB()
+	db := s.DB()
+	if db == nil {
+		return nil
+	}
+	rows, err := db.QueryContext(ctx, `
+		SELECT COALESCE(NULLIF(TRIM(name), ''), type)
+		FROM providers
+		WHERE enabled = 1 AND api_key IS NOT NULL AND TRIM(api_key) != ''
+		ORDER BY updated_at DESC`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	seen := map[string]bool{}
+	var out []string
+	for rows.Next() {
+		var name string
+		if rows.Scan(&name) != nil {
+			continue
+		}
+		name = strings.TrimSpace(name)
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	return out
 }
 
 // unused guard for sql.NullString if needed

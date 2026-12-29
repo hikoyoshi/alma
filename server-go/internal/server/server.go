@@ -1783,6 +1783,7 @@ func New(cfg Config) *Server {
 	a2ui.Register(r, nil)
 	s.GoogleWorkspace = &googleworkspace.Service{DataDir: s.cfg.DataDir, PublicPort: s.cfg.PublicPort}
 	googleworkspace.Register(r, s.GoogleWorkspace)
+	s.registerPiRuntimeRoutes(r)
 	// B36: the Responses / Anthropic proxy routes over Chat Completions
 	// (G271: the Anthropic route prepares in Go; Node's prepare keeps the
 	// rest and hands it back).
