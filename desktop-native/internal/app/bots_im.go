@@ -621,7 +621,12 @@ func (a *App) botIMBubble(c *ui.Context, p *theme.Palette, ts *threadState, r *b
 				}
 				seenText.WriteString(pt.Text)
 				seenText.WriteByte('\n')
-				if !r.s.self && a.msgTextWithA2UI(c, p, ts, r.msg, i, pt.State == "streaming") {
+				if r.s.self {
+					if av, ok := parseA2UIActionDisplay(pt.Text); ok {
+						a.renderA2UIActionBubble(c.Key("a2u-"+strconv.Itoa(i)), p, av, fg)
+						continue
+					}
+				} else if a.msgTextWithA2UI(c, p, ts, r.msg, i, pt.State == "streaming") {
 					continue
 				}
 				renderWords(i, pt.Text)
@@ -659,8 +664,11 @@ func botIMHasWidget(r *botIMRow) bool {
 	}
 	for i := range r.msg.Message.Parts {
 		pt := &r.msg.Message.Parts[i]
-		if pt.Type == "text" && strings.Contains(pt.Text, "```a2ui") {
-			return true
+		if pt.Type == "text" {
+			lower := strings.ToLower(pt.Text)
+			if strings.Contains(lower, "```a2ui") || strings.Contains(lower, "``` a2ui") {
+				return true
+			}
 		}
 		if bpgTools[pt.ToolName] {
 			return true

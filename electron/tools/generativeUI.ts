@@ -168,6 +168,7 @@ export const a2uiSurfaceTool = tool({
         '(3) actionable approval/confirmation cards with clickable buttons before side-effecting actions, or ' +
         '(4) live status/KPI dashboards with metrics and progress bars. ' +
         'Keep simple Q&A, explanations, and code snippets as regular Markdown. ' +
+        'Always pre-fill complete draft content in dataModel (never blank templates), ensure root matches a component id, and keep Button action.context paths aligned with dataModel (or omit context to send the entire dataModel). ' +
         'Interactive inputs bind two-way to dataModel; clicking a Button sends a structured [A2UI Action] userAction message back to continue the workflow.',
     inputSchema: zodSchema(a2uiSurfaceInputSchema),
     outputSchema: zodSchema(a2uiSurfaceOutputSchema),

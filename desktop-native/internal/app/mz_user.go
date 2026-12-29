@@ -199,6 +199,10 @@ func (a *App) mzUserPathChip(c *ui.Context, p *theme.Palette, path string) {
 // blocks hidden) its system reminders as notes, picked-element cards or
 // the image edit card, the rest as markdown.
 func (a *App) mzUserTextPart(c *ui.Context, p *theme.Palette, m *api.Message, k int, text string) {
+	if av, ok := parseA2UIActionDisplay(text); ok {
+		a.renderA2UIActionBubble(c, p, av, w3UserFg(p))
+		return
+	}
 	full := text
 	text, cut := msgCapText(text) // msg_huge.go: its start, the rest as a file
 	if cut {

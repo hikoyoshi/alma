@@ -24,6 +24,10 @@ Alma natively renders **A2UI** declarative UI surfaces across Desktop, Browser W
   - `DateTimeInput`, `Slider`
   - `Button` (`variant`: `primary`/`secondary`/`outline`/`destructive`, `action: { name, context }`)
 
+## Quality Rules
+- Always pre-fill complete, usable draft content inside `dataModel` (never leave fields empty when the user asked you to draft an email/plan).
+- Ensure `root` matches an `id` in `components`, bind every interactive input to a `/path` in `dataModel`, and keep `Button` `action.context` aligned with those paths (or omit `context` to submit the entire `dataModel`).
+
 ## Example: Gmail Send Approval Card (two-way interactive)
 
 ```a2ui
