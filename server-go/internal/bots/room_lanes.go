@@ -2244,6 +2244,34 @@ func roomCaller(room *BotRoomSummary, botID string, unread []RoomLine) string {
 	return ""
 }
 
+// roomExplicitlyMentioned reports whether any unread human or peer-bot message
+// explicitly mentions botID (or a human explicitly wrote @all). Used to keep
+// runtime="pi" bots completely silent (0 tokens) during casual multi-bot chat
+// until explicitly called by @mention.
+func roomExplicitlyMentioned(room *BotRoomSummary, botID string, unread []RoomLine) (caller string, byHuman bool) {
+	members := make([]BotProfile, 0, len(room.Members))
+	for _, m := range room.Members {
+		members = append(members, BotProfile{ID: m.BotID, Name: m.Name, Slug: m.Slug, Enabled: true})
+	}
+	for _, l := range slices.Backward(unread) {
+		if l.BotID == botID {
+			continue
+		}
+		if l.Kind == "human" {
+			if mentionsAll(l.Text, members) || slices.Contains(botIDs(ExtractMentionedBots(l.Text, members, "", len(members), false)), botID) {
+				return "", true
+			}
+			continue
+		}
+		if l.Kind == "bot" && !mentionsAll(l.Text, members) {
+			if slices.Contains(botIDs(ExtractMentionedBots(l.Text, members, "", len(members), false)), botID) {
+				return roomLineLabel(l), false
+			}
+		}
+	}
+	return "", false
+}
+
 // roomTriageGate decides whether a woken bot thinks. Deterministic checks
 // first (Cumora triage-core.ts), then the small model for bot-only news;
 // that one fails closed. A teammate's "@name" is a deterministic one: the
@@ -2252,6 +2280,23 @@ func roomCaller(room *BotRoomSummary, botID string, unread []RoomLine) string {
 func (o *Orchestrator) roomTriageGate(ctx context.Context, host RoomHost, room *BotRoomSummary, bot *BotProfile, log, unread []RoomLine, directed map[string][]string, humanAt time.Time, turnModel string) (bool, string, string) {
 	if len(unread) == 0 {
 		return false, "", "empty-inbox"
+	}
+	// Pi Agent bots run heavier coding/CLI sessions; in multi-bot rooms they
+	// stay strictly mention-only (0 tokens, no triage LLM call) unless explicitly
+	// @mentioned by the user or a peer bot.
+	if bot != nil && bot.Runtime == RuntimePi && len(room.Members) > 1 {
+		caller, byHuman := roomExplicitlyMentioned(room, bot.ID, unread)
+		if byHuman {
+			return true, "", "pi-human-mention"
+		}
+		if caller != "" {
+			sinceHuman, _ := roomLoopState(log)
+			if sinceHuman >= roomHardLoopCap {
+				return false, "", "loop-cap"
+			}
+			return true, caller + ` called you by name. Execute or answer concisely; when done, report a brief summary of changes and verification results. If it is only a thanks or wrap-up, reply "(no output)".`, "called by " + caller
+		}
+		return false, "", "pi-mention-only"
 	}
 	human, news := false, false
 	for _, l := range unread {

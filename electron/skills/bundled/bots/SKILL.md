@@ -7,7 +7,7 @@ allowed-tools:
 
 # Multi-Bot Collaboration
 
-The user can create multiple persistent bots alongside Alma — each with its own `SOUL.md`, isolated memory (`bot:<id>`), preferred model/workspace, 1:1 DM thread, and group chat memberships (Bot Rooms, Team channels, Telegram/Discord/Feishu/WeChat groups).
+The user can create multiple persistent bots alongside Alma — each with its own `SOUL.md`, isolated memory (`bot:<id>`), preferred model/workspace (or `pi` Agent CLI runtime), 1:1 DM thread, and group chat memberships (Bot Rooms, Team channels, Telegram/Discord groups).
 
 ## Discover & Consult Peer Bots
 
@@ -77,7 +77,10 @@ alma room goal done
 - Reply `"(no output)"` if you have nothing genuinely new or dissenting to add — silent passes never clutter the chat.
 - Mention `@slug` (at most 1–2 peers) when you explicitly want a peer to speak next. Never `@mention` yourself.
 - If a decision only the user can make arises, run `alma room pause "<what you need from the user>"`.
-- Coding changes, builds, git writes, and releases still go to `herdr` (`alma herdr new` / `send`).
+- **Coding, builds, git writes, and heavy repo tasks**: delegate to a `pi` Agent bot (if one is configured, e.g. `@pi-agent`):
+  - Inside a Bot Room, `pi` bots stay silent (0 tokens) unless explicitly `@mentioned`, so `@pi-agent` only when you have a clear, self-contained coding task.
+  - For asynchronous background execution without cluttering the room, use `alma bot ask <pi-slug> --title "<short>" "<task>"` or create a Goal Blackboard task (`alma room task add --owner <pi-slug> ... && alma room goal start`). Only the concise final summary and verification results come back to the room.
+  - If no `pi` bot exists, execute directly with local tools (`Read`/`Edit`/`Write`/`Bash`) or background `Task` subagents.
 
 ## Proposing New Bots & Joining Group Chats
 
@@ -87,8 +90,8 @@ Only the user can create/delete bots or assign bots into external groups and Tea
 alma bot propose "Security Auditor" --slug sec --description "Reviews PRs and threat models" --reason "Recurring security reviews across repos"
 ```
 
-The user can add bots to Team channels or Telegram/Discord/Feishu/WeChat groups from Settings → Personal agent (Bots) or via:
+The user can add bots to Team channels or Telegram/Discord groups from Settings → Bots or via:
 
 ```bash
-alma bot join-group <slug> --platform <team|telegram|discord|feishu|lark|weixin> --target <channelOrChatId> --mode on_mention
+alma bot join-group <slug> --platform <team|telegram|discord> --target <channelOrChatId> --mode on_mention
 ```

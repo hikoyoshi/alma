@@ -177,4 +177,63 @@ func TestPiBotInSharedBotRoomAndDM(t *testing.T) {
 	if found == "" {
 		t.Fatal("timed out waiting for pi Bot Room lane reply in chat_messages")
 	}
+
+	// 3. Provider key inheritance: Alma's enabled providers flow automatically into pi's env.
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO providers (id, name, type, api_key, base_url, models, enabled, created_at, updated_at) VALUES
+		('p_anth', 'Anthropic', 'anthropic', 'sk-ant-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
+		('p_oa', 'OpenAI', 'openai', 'sk-oa-test', 'https://api.example.com/v1', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
+		('p_gem', 'Gemini', 'google', 'AIza-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z')`); err != nil {
+		t.Fatalf("seed providers: %v", err)
+	}
+	piCfg := s.resolvePiConfig(ctx, piBot)
+	if piCfg.Env["ANTHROPIC_API_KEY"] != "sk-ant-test" ||
+		piCfg.Env["OPENAI_API_KEY"] != "sk-oa-test" ||
+		piCfg.Env["OPENAI_BASE_URL"] != "https://api.example.com/v1" ||
+		piCfg.Env["GEMINI_API_KEY"] != "AIza-test" {
+		t.Fatalf("unexpected inherited provider env: %+v", piCfg.Env)
+	}
+
+	// 4. Async `alma bot ask` background delegation to Pi Bot posts concise summary back to report thread.
+	reportID := "th_ask_report"
+	if _, err := db.ExecContext(ctx, `INSERT INTO chat_threads (id, title, model, created_at, updated_at, metadata) VALUES (?, 'Report Thread', '', '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z', '{}')`, reportID); err != nil {
+		t.Fatal(err)
+	}
+	info, err := s.askBotDispatch(ctx, bots.AskBotRequest{
+		Target:         piBot,
+		Title:          "Fix build",
+		Task:           "Run tests and summarize",
+		CallerLabel:    "Alma",
+		ReportThreadID: reportID,
+	})
+	if err != nil || info == nil || info.Status != "running" || info.ThreadID == "" {
+		t.Fatalf("askBotDispatch(pi) failed: info=%+v err=%v", info, err)
+	}
+
+	deadline = time.Now().Add(5 * time.Second)
+	var reportMsg string
+	for time.Now().Before(deadline) {
+		var raw string
+		if db.QueryRowContext(ctx, `SELECT message FROM chat_messages WHERE thread_id = ? ORDER BY created_at DESC LIMIT 1`, reportID).Scan(&raw) == nil && strings.Contains(raw, "Fix build") && strings.Contains(raw, "Pi agent here") {
+			reportMsg = raw
+			break
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	if reportMsg == "" {
+		t.Fatal("timed out waiting for askBotDispatch pi summary report in report thread")
+	}
+
+	// 5. Goal Blackboard DispatchTask routes Pi-owned tasks through PiRuntime.
+	gInfo, err := host.DispatchTask(ctx, bots.DispatchGoalTaskInput{
+		BotID:        piBot.ID,
+		Title:        "Goal task",
+		Task:         "Verify goal",
+		RoomThreadID: "th_room_1",
+		GoalTaskID:   "gt_1",
+	})
+	if err != nil || gInfo == nil || gInfo.Status != "running" || !strings.HasPrefix(gInfo.ID, "run_pi_") {
+		t.Fatalf("DispatchTask(pi) failed: info=%+v err=%v", gInfo, err)
+	}
 }
+

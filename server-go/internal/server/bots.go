@@ -424,6 +424,16 @@ func (s *Server) consultBot(ctx context.Context, gen *toolgen.Service, target *b
 }
 
 func (s *Server) askBotDispatch(ctx context.Context, req bots.AskBotRequest) (*bots.DispatchedRunInfo, error) {
+	if req.Target != nil && req.Target.Runtime == bots.RuntimePi {
+		return s.dispatchPiBackgroundTask(ctx, req.Target, piBackgroundDispatch{
+			Title:          req.Title,
+			Task:           req.Task,
+			CallerLabel:    req.CallerLabel,
+			SourceThreadID: req.SourceThreadID,
+			RoomThreadID:   req.RoomThreadID,
+			ReportThreadID: req.ReportThreadID,
+		})
+	}
 	a := s.ensurePersonalAgentForBots()
 	if a == nil {
 		return nil, fmt.Errorf("personal agent unavailable")
@@ -1508,6 +1518,17 @@ func (h *serverBotHost) Broadcast(ctx context.Context, typ string, data any) {
 }
 
 func (h *serverBotHost) DispatchTask(ctx context.Context, in bots.DispatchGoalTaskInput) (*bots.DispatchedRunInfo, error) {
+	if h.s.Bots != nil && in.BotID != "" {
+		if bot, _ := h.s.Bots.Registry.GetBot(ctx, in.BotID); bot != nil && bot.Runtime == bots.RuntimePi {
+			return h.s.dispatchPiBackgroundTask(ctx, bot, piBackgroundDispatch{
+				Title:          in.Title,
+				Task:           in.Task,
+				SourceThreadID: in.SourceThreadID,
+				RoomThreadID:   in.RoomThreadID,
+				GoalTaskID:     in.GoalTaskID,
+			})
+		}
+	}
 	a := h.s.ensurePersonalAgentForBots()
 	if a == nil {
 		return nil, fmt.Errorf("personal agent unavailable")

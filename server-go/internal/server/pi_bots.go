@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"sync"
@@ -42,6 +44,16 @@ func (s *Server) resolvePiConfig(ctx context.Context, bot *bots.BotProfile) piru
 			cfg.Model = rest
 		} else {
 			cfg.Model = m
+		}
+	}
+	if env := s.resolvePiProviderEnv(ctx, bot); len(env) > 0 {
+		if cfg.Env == nil {
+			cfg.Env = map[string]string{}
+		}
+		for k, v := range env {
+			if cfg.Env[k] == "" {
+				cfg.Env[k] = v
+			}
 		}
 	}
 	return cfg
@@ -421,3 +433,200 @@ func (s *Server) runPiBotDMTurn(bot *bots.BotProfile, threadID, prompt, sysAppen
 	genEnd.Set("isGenerating", false)
 	_ = s.Threads.Broadcast(ctx, "thread_generating", json.RawMessage(jsonx.Marshal(genEnd)), nil)
 }
+
+// resolvePiProviderEnv reads enabled LLM providers from Alma's providers table
+// and maps their API keys (and custom base URLs) into the standard environment
+// variables read by pi CLI (@mariozechner/pi-coding-agent), so users do not
+// have to configure API keys a second time for pi.
+func (s *Server) resolvePiProviderEnv(ctx context.Context, bot *bots.BotProfile) map[string]string {
+	db := s.DB()
+	if db == nil {
+		return nil
+	}
+	rows, err := db.QueryContext(ctx, `
+		SELECT type, COALESCE(api_key, ''), COALESCE(base_url, '')
+		FROM providers
+		WHERE enabled = 1 AND api_key IS NOT NULL AND api_key != ''
+		ORDER BY updated_at DESC`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	env := map[string]string{}
+	setIfEmpty := func(k, v string) {
+		v = strings.TrimSpace(v)
+		if v != "" && env[k] == "" {
+			env[k] = v
+		}
+	}
+
+	for rows.Next() {
+		var typ, key, baseURL string
+		if rows.Scan(&typ, &key, &baseURL) != nil {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		baseURL = strings.TrimSpace(baseURL)
+		if key == "" {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(typ)) {
+		case "anthropic":
+			setIfEmpty("ANTHROPIC_API_KEY", key)
+			if baseURL != "" {
+				setIfEmpty("ANTHROPIC_BASE_URL", baseURL)
+			}
+		case "openai", "openai-compatible", "azure", "custom":
+			setIfEmpty("OPENAI_API_KEY", key)
+			if baseURL != "" {
+				setIfEmpty("OPENAI_BASE_URL", baseURL)
+			}
+		case "google", "gemini":
+			setIfEmpty("GEMINI_API_KEY", key)
+			setIfEmpty("GOOGLE_API_KEY", key)
+		case "openrouter":
+			setIfEmpty("OPENROUTER_API_KEY", key)
+		case "deepseek":
+			setIfEmpty("DEEPSEEK_API_KEY", key)
+		case "xai":
+			setIfEmpty("XAI_API_KEY", key)
+		case "groq":
+			setIfEmpty("GROQ_API_KEY", key)
+		case "mistral":
+			setIfEmpty("MISTRAL_API_KEY", key)
+		}
+	}
+	return env
+}
+
+type piBackgroundDispatch struct {
+	Title          string
+	Task           string
+	CallerLabel    string
+	SourceThreadID string
+	RoomThreadID   string
+	ReportThreadID string
+	GoalTaskID     string
+}
+
+// dispatchPiBackgroundTask runs an async delegated task (`alma bot ask` or
+// Goal Blackboard `alma room goal start`) on a pi-runtime bot in an isolated
+// background thread, then reports the concise completion summary back to the
+// Goal Blackboard or calling room/thread without leaking raw tool noise.
+func (s *Server) dispatchPiBackgroundTask(ctx context.Context, bot *bots.BotProfile, in piBackgroundDispatch) (*bots.DispatchedRunInfo, error) {
+	if bot == nil {
+		return nil, errors.New("pi bot not found")
+	}
+	s.openDB()
+	db := s.DB()
+	runID := "run_pi_" + dbrow.NewID()
+	bgThreadID := "th_pi_" + dbrow.NewID()
+	title := strings.TrimSpace(in.Title)
+	if title == "" {
+		title = "Pi task (" + bot.Name + ")"
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	if db != nil {
+		meta := jsonx.NewObject()
+		meta.Set("botId", bot.ID)
+		meta.Set("backgroundTask", true)
+		if in.RoomThreadID != "" {
+			meta.Set("roomThreadId", in.RoomThreadID)
+		}
+		if in.GoalTaskID != "" {
+			meta.Set("goalTaskId", in.GoalTaskID)
+		}
+		_, _ = db.ExecContext(ctx, `
+			INSERT OR IGNORE INTO chat_threads (id, title, model, created_at, updated_at, metadata)
+			VALUES (?, ?, 'pi', ?, ?, ?)`,
+			bgThreadID, title, now, now, jsonx.MarshalString(meta))
+	}
+
+	cfg := s.resolvePiConfig(ctx, bot)
+	sysAppend := s.piSystemAppend(bot, "You are executing a delegated background task. Complete the work thoroughly in your working directory, verify builds/tests when applicable, and reply with a crisp, concise summary (changes made, verification result, and any open issues).")
+	prompt := strings.TrimSpace(in.Task)
+	if in.CallerLabel != "" {
+		prompt = fmt.Sprintf("[Delegated by %s — %s]\n\n%s", in.CallerLabel, title, prompt)
+	}
+
+	go func() {
+		bgCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+		defer cancel()
+
+		mgr := s.piRuntime()
+		res, err := mgr.RunTurn(bgCtx, piruntime.TurnRequest{
+			ThreadID:     bgThreadID,
+			BotID:        bot.ID,
+			Prompt:       prompt,
+			SystemAppend: sysAppend,
+			Config:       cfg,
+		})
+
+		status := "completed"
+		errText := ""
+		summary := strings.TrimSpace(res.Text)
+		if res.Stopped {
+			status = "stopped"
+			errText = "stopped"
+		} else if err != nil {
+			status = "failed"
+			errText = err.Error()
+		}
+
+		// Save full transcript (including tool calls) inside the isolated background thread.
+		if db != nil {
+			s.insertPiAssistantMessage(bgCtx, bgThreadID, bot, "bot-bg-task", res, false)
+		}
+
+		// 1. Goal Blackboard task: notify orchestrator so the DAG updates and cascades.
+		if in.GoalTaskID != "" && in.RoomThreadID != "" && s.Bots != nil {
+			if summary == "" && errText != "" {
+				summary = "Pi Agent failed: " + errText
+			}
+			s.Bots.OnBackgroundRunFinished(bgCtx, in.RoomThreadID, in.GoalTaskID, runID, bgThreadID, status, summary, errText)
+			return
+		}
+
+		// 2. Direct `alma bot ask`: post only the concise summary back to the report/source thread.
+		reportID := strings.TrimSpace(in.ReportThreadID)
+		if reportID == "" {
+			reportID = strings.TrimSpace(in.RoomThreadID)
+		}
+		if reportID == "" {
+			reportID = strings.TrimSpace(in.SourceThreadID)
+		}
+		if reportID != "" && db != nil {
+			reportText := summary
+			if errText != "" {
+				if reportText != "" {
+					reportText += "\n\nError: " + errText
+				} else {
+					reportText = fmt.Sprintf("**%s** failed: %s", title, errText)
+				}
+			}
+			if reportText == "" {
+				reportText = fmt.Sprintf("**%s** completed.", title)
+			}
+			// Keep the report message lean (no raw tool logs) to protect caller context tokens.
+			reportRes := piruntime.TurnResult{Text: fmt.Sprintf("**[%s]** %s", title, reportText)}
+			s.insertPiAssistantMessage(bgCtx, reportID, bot, "bot-ask-report", reportRes, true)
+		}
+	}()
+
+	return &bots.DispatchedRunInfo{
+		ID:       runID,
+		ThreadID: bgThreadID,
+		Status:   "running",
+		Raw: map[string]any{
+			"id":       runID,
+			"threadId": bgThreadID,
+			"status":   "running",
+			"runtime":  "pi",
+		},
+	}, nil
+}
+
+// unused guard for sql.NullString if needed
+var _ = sql.ErrNoRows
+

@@ -22,12 +22,13 @@ import (
 
 // Config holds the per-bot pi CLI configuration (stored in bots.runtime_config).
 type Config struct {
-	Binary   string   `json:"binary,omitempty"`   // default "pi"
-	Cwd      string   `json:"cwd,omitempty"`      // working directory for pi
-	Provider string   `json:"provider,omitempty"` // optional --provider override
-	Model    string   `json:"model,omitempty"`    // optional --model override
-	Thinking string   `json:"thinking,omitempty"` // optional --thinking override (off|minimal|low|medium|high|xhigh)
-	Args     []string `json:"args,omitempty"`     // extra CLI args passed to pi
+	Binary   string            `json:"binary,omitempty"`   // default "pi"
+	Cwd      string            `json:"cwd,omitempty"`      // working directory for pi
+	Provider string            `json:"provider,omitempty"` // optional --provider override
+	Model    string            `json:"model,omitempty"`    // optional --model override
+	Thinking string            `json:"thinking,omitempty"` // optional --thinking override (off|minimal|low|medium|high|xhigh)
+	Args     []string          `json:"args,omitempty"`     // extra CLI args passed to pi
+	Env      map[string]string `json:"env,omitempty"`      // extra env vars (e.g. API keys inherited from Alma providers)
 }
 
 // ParseConfig decodes a raw map or JSON object into Config.
@@ -340,6 +341,25 @@ func (m *Manager) spawn(threadID string, cfg Config, systemAppend, fp string) (*
 	args = append(args, cfg.Args...)
 
 	cmd := exec.Command(resolved, args...)
+	if len(cfg.Env) > 0 {
+		base := os.Environ()
+		present := make(map[string]bool, len(base))
+		for _, kv := range base {
+			if k, v, ok := strings.Cut(kv, "="); ok && strings.TrimSpace(v) != "" {
+				present[strings.ToUpper(k)] = true
+			}
+		}
+		env := append([]string(nil), base...)
+		for k, v := range cfg.Env {
+			if k == "" || v == "" {
+				continue
+			}
+			if !present[strings.ToUpper(k)] {
+				env = append(env, k+"="+v)
+			}
+		}
+		cmd.Env = env
+	}
 	if cfg.Cwd != "" {
 		if st, err := os.Stat(cfg.Cwd); err == nil && st.IsDir() {
 			cmd.Dir = cfg.Cwd
