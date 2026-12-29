@@ -384,12 +384,16 @@ func (a *App) chGoogleDisconnect(g *chGoogleState) {
 func (a *App) chGoogleAskAlmaSetup(g *chGoogleState) {
 	selected := g.selectedList()
 	mode := g.effectiveMode()
+	apiBase := "http://127.0.0.1:23001"
+	if a.client != nil && strings.TrimSpace(a.client.Base) != "" {
+		apiBase = strings.TrimRight(strings.TrimSpace(a.client.Base), "/")
+	}
 	redir := strings.TrimSpace(g.redirectURI)
 	if redir == "" {
 		redir = g.status.RedirectURI
 	}
 	if redir == "" {
-		redir = "http://127.0.0.1:23001/api/google-workspace/auth/callback"
+		redir = apiBase + "/api/google-workspace/auth/callback"
 	}
 
 	var prompt string
@@ -417,6 +421,7 @@ func (a *App) chGoogleAskAlmaSetup(g *chGoogleState) {
 			"redirectUri", redir,
 		)
 	}
+	prompt += fmt.Sprintf("\n\n(Alma local API: %s — run `scripts/gws.mjs` from the `google-workspace` skill directory with `ALMA_API_URL=%s`, or call `%s/api/google-workspace/*` directly.)", apiBase, apiBase, apiBase)
 
 	if a.draft == nil {
 		a.draft = map[string]string{}

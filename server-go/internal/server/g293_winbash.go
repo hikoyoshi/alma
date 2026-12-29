@@ -208,6 +208,8 @@ func bashEnhancedEnvWin(e *orderedEnv, home, cliDir, dirname, scratch string) ma
 	out["TMPDIR"], out["TMP"], out["TEMP"] = scratch, scratch, scratch
 	if p := getFold(e, "API_SERVER_PORT"); p != "" {
 		out["ALMA_API_URL"] = "http://localhost:" + p
+	} else if p := getFold(e, "ALMA_PORT"); p != "" {
+		out["ALMA_API_URL"] = "http://127.0.0.1:" + p
 	}
 	out["CI"] = "1"
 	out["DEBIAN_FRONTEND"] = "noninteractive"

@@ -14,8 +14,10 @@ This skill gives the personal assistant unified access to **personal Google serv
 
 ## 1. Check connection mode & enabled services first
 
+Run `scripts/gws.mjs` **relative to this skill's directory** (not the user's project workspace). It automatically discovers Alma's live local port via `ALMA_API_URL`, `ALMA_PORT`, `server-runtime.json`, or loopback scan:
+
 ```bash
-node scripts/gws.mjs status
+node <skill-dir>/scripts/gws.mjs status
 ```
 
 Inspect `authMode` (`"browser"` or `"oauth"`), `browserSignedIn`, `configured`, `connected`, `enabledServices`, `grantedServices`, `needsReauth`, and `redirectUri`:

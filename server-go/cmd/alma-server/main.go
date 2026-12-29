@@ -354,7 +354,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("[alma-server] listen: %v", err)
 	}
-	env := setEnv(os.Environ(), "ALMA_PORT", strconv.Itoa(port))
+	portStr := strconv.Itoa(port)
+	env := setEnv(os.Environ(), "ALMA_PORT", portStr)
+	env = setEnv(env, "ALMA_API_URL", "http://127.0.0.1:"+portStr)
 	// The secrets table's keys (desktop-native ss_server_key.go) are for
 	// Node alone: env keeps them for it, and nothing else this process
 	// starts (terminals, CLIs) inherits them.
@@ -369,6 +371,8 @@ func main() {
 	os.Unsetenv("ALMA_SERVER_VERSIONS")
 	os.Unsetenv("ALMA_SERVER_HOME")
 	env, dataDir := prepareDaemonEnv(context.Background(), env, o)
+	writeRuntimePortFile(dataDir, port)
+	defer cleanupRuntimePortFile(dataDir)
 	fixed, _ := strconv.Atoi(os.Getenv("ALMA_NODE_PORT"))
 
 	srv := server.New(server.Config{
@@ -455,3 +459,32 @@ func main() {
 		os.Exit(nodechild.RelaunchExitCode)
 	}
 }
+
+func writeRuntimePortFile(dataDir string, port int) {
+	if dataDir == "" || port <= 0 {
+		return
+	}
+	_ = os.MkdirAll(dataDir, 0o755)
+	payload := fmt.Sprintf("{\"port\":%d,\"baseUrl\":\"http://127.0.0.1:%d\",\"pid\":%d}\n", port, port, os.Getpid())
+	target := filepath.Join(dataDir, "server-runtime.json")
+	tmp := target + ".tmp"
+	if os.WriteFile(tmp, []byte(payload), 0o600) == nil {
+		_ = os.Rename(tmp, target)
+	}
+}
+
+func cleanupRuntimePortFile(dataDir string) {
+	if dataDir == "" {
+		return
+	}
+	target := filepath.Join(dataDir, "server-runtime.json")
+	b, err := os.ReadFile(target)
+	if err != nil {
+		return
+	}
+	needle := fmt.Sprintf("\"pid\":%d", os.Getpid())
+	if strings.Contains(string(b), needle) {
+		_ = os.Remove(target)
+	}
+}
+

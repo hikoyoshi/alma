@@ -4,11 +4,95 @@
  * Zero external dependencies — uses Node 22 built-in fetch.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
-const BASE =
-  process.env.ALMA_API_URL ||
-  `http://127.0.0.1:${process.env.ALMA_PORT || process.env.PORT || '23001'}`;
+let resolvedBase = '';
+
+function candidateRuntimeFiles() {
+  const home = os.homedir();
+  const dirs = [];
+  if (process.env.ALMA_DATA_DIR) dirs.push(process.env.ALMA_DATA_DIR);
+  if (process.platform === 'win32') {
+    if (process.env.APPDATA) dirs.push(path.join(process.env.APPDATA, 'alma'));
+    if (process.env.LOCALAPPDATA) dirs.push(path.join(process.env.LOCALAPPDATA, 'alma'));
+  } else if (process.platform === 'darwin') {
+    dirs.push(path.join(home, 'Library', 'Application Support', 'alma'));
+  } else {
+    if (process.env.XDG_CONFIG_HOME) dirs.push(path.join(process.env.XDG_CONFIG_HOME, 'alma'));
+    if (process.env.XDG_DATA_HOME) dirs.push(path.join(process.env.XDG_DATA_HOME, 'alma'));
+    dirs.push(path.join(home, '.config', 'alma'));
+    dirs.push(path.join(home, '.local', 'share', 'alma'));
+  }
+  return [...new Set(dirs)].map((d) => path.join(d, 'server-runtime.json'));
+}
+
+async function probeAlmaBase(baseUrl) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 500);
+  try {
+    const res = await fetch(`${baseUrl}/api/google-workspace/status`, { signal: ctrl.signal });
+    if (res.ok) return baseUrl;
+  } catch {
+    // try next candidate
+  } finally {
+    clearTimeout(timer);
+  }
+  return '';
+}
+
+async function resolveBase() {
+  if (resolvedBase) return resolvedBase;
+  const tried = [];
+  const envUrl = (process.env.ALMA_API_URL || '').trim().replace(/\/+$/, '');
+  if (envUrl) {
+    tried.push(envUrl);
+    if (await probeAlmaBase(envUrl)) {
+      resolvedBase = envUrl;
+      return resolvedBase;
+    }
+  }
+  const envPort = (process.env.ALMA_PORT || process.env.API_SERVER_PORT || process.env.PORT || '').trim();
+  if (envPort) {
+    const u = `http://127.0.0.1:${envPort}`;
+    tried.push(u);
+    if (await probeAlmaBase(u)) {
+      resolvedBase = u;
+      return resolvedBase;
+    }
+  }
+  for (const f of candidateRuntimeFiles()) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(f, 'utf8'));
+      const u = (parsed.baseUrl || (parsed.port ? `http://127.0.0.1:${parsed.port}` : '')).replace(/\/+$/, '');
+      if (u && !tried.includes(u)) {
+        tried.push(u);
+        if (await probeAlmaBase(u)) {
+          resolvedBase = u;
+          return resolvedBase;
+        }
+      }
+    } catch {
+      // ignore missing/stale runtime file
+    }
+  }
+  // Probe default loopback range 23001..23015 in parallel.
+  const range = [];
+  for (let p = 23001; p <= 23015; p++) {
+    const u = `http://127.0.0.1:${p}`;
+    if (!tried.includes(u)) range.push(u);
+  }
+  const results = await Promise.all(range.map((u) => probeAlmaBase(u)));
+  const hit = results.find(Boolean);
+  if (hit) {
+    resolvedBase = hit;
+    return resolvedBase;
+  }
+  throw new Error(
+    `Could not reach Alma local API (tried ${tried.concat(range.slice(0, 3)).join(', ')}, ...). ` +
+      'Make sure Alma is running (via `pnpm dev` / alma-server) or set ALMA_API_URL.'
+  );
+}
 
 function parseArgs(argv) {
   const pos = [];
@@ -32,12 +116,13 @@ function parseArgs(argv) {
 }
 
 async function api(method, endpoint, body) {
+  const base = await resolveBase();
   const opts = { method, headers: {} };
   if (body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
-  const res = await fetch(`${BASE}${endpoint}`, opts);
+  const res = await fetch(`${base}${endpoint}`, opts);
   const text = await res.text();
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}: ${text}`);
@@ -189,7 +274,8 @@ async function main() {
       if (!arg1) throw new Error('fileId is required');
       const qs = new URLSearchParams();
       if (flags.mime) qs.set('exportMime', flags.mime);
-      const res = await fetch(`${BASE}/api/google-workspace/drive/files/${encodeURIComponent(arg1)}/content?${qs}`);
+      const base = await resolveBase();
+      const res = await fetch(`${base}/api/google-workspace/drive/files/${encodeURIComponent(arg1)}/content?${qs}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
       const buf = Buffer.from(await res.arrayBuffer());
       if (flags.out) {

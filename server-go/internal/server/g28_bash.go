@@ -352,6 +352,8 @@ func bashEnhancedEnv(e *orderedEnv, home, cliDir, dirname, scratch string) map[s
 	out["TMPDIR"], out["TMP"], out["TEMP"] = scratch, scratch, scratch
 	if p := e.get("API_SERVER_PORT"); p != "" {
 		out["ALMA_API_URL"] = "http://localhost:" + p
+	} else if p := e.get("ALMA_PORT"); p != "" {
+		out["ALMA_API_URL"] = "http://127.0.0.1:" + p
 	}
 	out["CI"] = "1"
 	out["DEBIAN_FRONTEND"] = "noninteractive"

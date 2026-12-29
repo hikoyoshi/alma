@@ -187,6 +187,20 @@ func (s *Server) resolvePiConfig(ctx context.Context, bot *bots.BotProfile) piru
 			}
 		}
 	}
+	// Always pass Alma's live loopback API URL & port to Pi bots so bundled skills
+	// (such as google-workspace/scripts/gws.mjs) hit the real listening port.
+	if s.cfg.PublicPort > 0 {
+		if cfg.Env == nil {
+			cfg.Env = map[string]string{}
+		}
+		p := fmt.Sprintf("%d", s.cfg.PublicPort)
+		if cfg.Env["ALMA_PORT"] == "" {
+			cfg.Env["ALMA_PORT"] = p
+		}
+		if cfg.Env["ALMA_API_URL"] == "" {
+			cfg.Env["ALMA_API_URL"] = "http://127.0.0.1:" + p
+		}
+	}
 	return cfg
 }
 
