@@ -142,3 +142,28 @@ done
 		t.Fatalf("expected ANTHROPIC_API_KEY to be stripped, got %q", res.Text)
 	}
 }
+
+func TestParseListModelsAndDefaults(t *testing.T) {
+	sample := "\x1b[1mprovider       model              context  max-out  thinking  images\x1b[0m\n" +
+		"--------------------------------------------------------------------\n" +
+		"openai-codex   gpt-5.3-codex      272K     128K     yes       yes\n" +
+		"openai-codex   gpt-5.2-codex      272K     128K     yes       yes\n" +
+		"anthropic      claude-sonnet-4-5  200K     64K      yes       yes\n"
+	opts := parseListModelsOutput(sample)
+	if len(opts) != 3 {
+		t.Fatalf("expected 3 parsed models, got %+v", opts)
+	}
+	if opts[0].ID != "openai-codex/gpt-5.3-codex" || opts[2].ID != "anthropic/claude-sonnet-4-5" {
+		t.Fatalf("unexpected parsed model IDs: %+v", opts)
+	}
+
+	dir := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", dir)
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"defaultProvider":"openai-codex","defaultModel":"gpt-5.3-codex"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, m := ReadPiDefaults()
+	if p != "openai-codex" || m != "gpt-5.3-codex" {
+		t.Fatalf("expected openai-codex/gpt-5.3-codex, got %q / %q", p, m)
+	}
+}

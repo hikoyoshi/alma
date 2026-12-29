@@ -20,19 +20,22 @@ const piNpmPackage = "@mariozechner/pi-coding-agent"
 
 // SetupStatus describes the preflight health of the Pi Agent environment.
 type SetupStatus struct {
-	Installed        bool     `json:"installed"`
-	BinaryPath       string   `json:"binaryPath,omitempty"`
-	ManagedInstall   bool     `json:"managedInstall"`
-	Version          string   `json:"version,omitempty"`
-	NodeInstalled    bool     `json:"nodeInstalled"`
-	NpmInstalled     bool     `json:"npmInstalled"`
-	AuthConfigured   bool     `json:"authConfigured"`
-	PiOAuthProviders []string `json:"piOAuthProviders,omitempty"`
-	AlmaProviders    []string `json:"almaProviders,omitempty"`
-	EnvProviders     []string `json:"envProviders,omitempty"`
-	Missing          []string `json:"missing,omitempty"`
-	Installing       bool     `json:"installing"`
-	LastInstallError string   `json:"lastInstallError,omitempty"`
+	Installed        bool          `json:"installed"`
+	BinaryPath       string        `json:"binaryPath,omitempty"`
+	ManagedInstall   bool          `json:"managedInstall"`
+	Version          string        `json:"version,omitempty"`
+	NodeInstalled    bool          `json:"nodeInstalled"`
+	NpmInstalled     bool          `json:"npmInstalled"`
+	AuthConfigured   bool          `json:"authConfigured"`
+	PiOAuthProviders []string      `json:"piOAuthProviders,omitempty"`
+	AlmaProviders    []string      `json:"almaProviders,omitempty"`
+	EnvProviders     []string      `json:"envProviders,omitempty"`
+	DefaultProvider  string        `json:"defaultProvider,omitempty"`
+	DefaultModel     string        `json:"defaultModel,omitempty"`
+	Models           []ModelOption `json:"models,omitempty"`
+	Missing          []string      `json:"missing,omitempty"`
+	Installing       bool          `json:"installing"`
+	LastInstallError string        `json:"lastInstallError,omitempty"`
 }
 
 var (
@@ -221,25 +224,6 @@ func ReadPiOAuthProviders() []string {
 	return out
 }
 
-// ReadPiDefaultProvider returns defaultProvider from ~/.pi/agent/settings.json if configured.
-func ReadPiDefaultProvider() string {
-	dir := piAgentDir()
-	if dir == "" {
-		return ""
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "settings.json"))
-	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
-		return ""
-	}
-	var obj struct {
-		DefaultProvider string `json:"defaultProvider"`
-	}
-	if json.Unmarshal(raw, &obj) != nil {
-		return ""
-	}
-	return strings.TrimSpace(obj.DefaultProvider)
-}
-
 func detectEnvProviders() []string {
 	mapping := []struct{ env, name string }{
 		{"ANTHROPIC_API_KEY", "anthropic"},
@@ -267,10 +251,13 @@ func detectEnvProviders() []string {
 
 // CheckSetup inspects whether Node/npm, pi CLI, and model credentials are ready.
 func (m *Manager) CheckSetup(ctx context.Context, customBinary string, almaProviders []string) SetupStatus {
+	defProv, defModel := ReadPiDefaults()
 	st := SetupStatus{
 		AlmaProviders:    almaProviders,
 		PiOAuthProviders: ReadPiAuthProviders(),
 		EnvProviders:     detectEnvProviders(),
+		DefaultProvider:  defProv,
+		DefaultModel:     defModel,
 	}
 	_, nodeErr := exec.LookPath("node")
 	st.NodeInstalled = nodeErr == nil

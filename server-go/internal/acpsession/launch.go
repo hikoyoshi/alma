@@ -207,6 +207,7 @@ var BuiltinAcpAgents = map[string]AcpAgentSetting{
 	"gemini":          {"@google/gemini-cli", "gemini", []string{"--experimental-acp"}, "npm install -g @google/gemini-cli", ""},
 	"agy-acp":         {"agy-acp", "agy-acp", []string{}, "npm install -g agy-acp", ""},
 	"dsh":             {PackageName: "@deepseek-ai/dsh", BinName: "dsh", DefaultArgs: []string{"--profile", "acp"}, InstallHint: "npm install -g @deepseek-ai/dsh", NpxVersion: "latest"},
+	"pi-acp":          {PackageName: "pi-acp", BinName: "pi-acp", DefaultArgs: []string{}, InstallHint: "npm install -g pi-acp", NpxVersion: "latest"},
 }
 
 // LegacyCodexAcpPackage is Zed's deprecated adapter.
@@ -418,11 +419,29 @@ func (h Host) AcpNpmCacheDir() string { return filepath.Join(h.Home, ".alma", "n
 
 func (h Host) acpExtraPathDirs() []string {
 	home := h.Home
-	return []string{
+	dirs := []string{
 		filepath.Join(home, ".local", "bin"), filepath.Join(home, "bin"), filepath.Join(home, ".claude", "local"),
 		"/usr/local/bin", "/opt/homebrew/bin", "/opt/homebrew/sbin",
 		filepath.Join(home, ".bun", "bin"), filepath.Join(home, ".cargo", "bin"), filepath.Join(home, ".npm-global", "bin"),
 	}
+	if dataDir := strings.TrimSpace(h.getenv("ALMA_USER_DATA_DIR")); dataDir != "" {
+		dirs = append(dirs, filepath.Join(dataDir, "pi-cli", "node_modules", ".bin"))
+	}
+	if h.win() {
+		appData := strings.TrimSpace(h.getenv("APPDATA"))
+		if appData == "" && home != "" {
+			appData = filepath.Join(home, "AppData", "Roaming")
+		}
+		if appData != "" {
+			dirs = append(dirs, filepath.Join(appData, "alma", "pi-cli", "node_modules", ".bin"))
+		}
+	} else if home != "" {
+		dirs = append(dirs,
+			filepath.Join(home, "Library", "Application Support", "alma", "pi-cli", "node_modules", ".bin"),
+			filepath.Join(home, ".config", "alma", "pi-cli", "node_modules", ".bin"),
+		)
+	}
+	return dirs
 }
 
 // widened is cur, a PATH, with the folders added to Windows' PATH since Alma

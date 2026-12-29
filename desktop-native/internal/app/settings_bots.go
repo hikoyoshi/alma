@@ -469,10 +469,42 @@ func (a *App) settingsBots(c *ui.Context, p *theme.Palette) {
 								g3ShellInput(c.Key("ed-pi-cwd"), p, &st.editPiCwd, T("settings.bots.piCwdPlaceholder", "Working directory (default: workspace)")).Grow(1).MinWidth(200)
 							})
 							ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+								ui.Text(c, T("settings.bots.piModel", "Pi model:")).FontSize(textXs).TextColor(p.MutedForeground)
+								piDefLabel := T("settings.bots.piModelDefault", "Pi default (settings.json)")
+								if st.piSetup.DefaultModel != "" {
+									dm := st.piSetup.DefaultModel
+									if st.piSetup.DefaultProvider != "" && !strings.HasPrefix(dm, st.piSetup.DefaultProvider+"/") {
+										dm = st.piSetup.DefaultProvider + "/" + dm
+									}
+									piDefLabel = T("settings.bots.piModelDefaultNamed", "Pi default ({{model}})", "model", dm)
+								}
+								piModelOpts := []selOpt{{value: "", label: piDefLabel}}
+								seenM := map[string]bool{"": true}
+								for _, m := range st.piSetup.Models {
+									if m.ID == "" || seenM[m.ID] {
+										continue
+									}
+									seenM[m.ID] = true
+									lbl := m.Label
+									if lbl == "" {
+										lbl = m.ID
+									}
+									piModelOpts = append(piModelOpts, selOpt{value: m.ID, label: lbl})
+								}
+								curPiModel := strings.TrimSpace(st.editPiModel)
+								if curPiModel != "" && !seenM[curPiModel] {
+									piModelOpts = append(piModelOpts, selOpt{value: curPiModel, label: curPiModel})
+								}
+								ui.Column(c).Width(260).Children(func() {
+									if v, ok := a.sw.sSelect(c, p, "bot-pi-model-"+selBot.ID, curPiModel, piModelOpts); ok {
+										st.editPiModel = v
+									}
+								})
+								g3ShellInput(c.Key("ed-pi-model"), p, &st.editPiModel, T("settings.bots.piModelPlaceholder", "Or type provider/model")).Grow(1).MinWidth(160)
+							})
+							ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 								ui.Text(c, T("settings.bots.piBinary", "Pi CLI:")).FontSize(textXs).TextColor(p.MutedForeground)
-								g3ShellInput(c.Key("ed-pi-bin"), p, &st.editPiBinary, "pi").Width(140)
-								ui.Text(c, T("settings.bots.piModel", "Pi model:")).FontSize(textXs).TextColor(p.MutedForeground).Margin(0, 0, 0, 6)
-								g3ShellInput(c.Key("ed-pi-model"), p, &st.editPiModel, T("settings.bots.piModelPlaceholder", "Optional (e.g. anthropic/claude-sonnet-4-5)")).Grow(1).MinWidth(180)
+								g3ShellInput(c.Key("ed-pi-bin"), p, &st.editPiBinary, "pi").Width(180)
 							})
 							a.botsPiOnboardingBox(c, p, st)
 						})

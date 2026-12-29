@@ -112,13 +112,27 @@ func (s *Server) resolvePiConfig(ctx context.Context, bot *bots.BotProfile) piru
 		return piruntime.PiAuthCredential{}, false
 	}
 
+	defProvRaw, defModel := piruntime.ReadPiDefaults()
+	defProv := normalizePiProvider(defProvRaw)
+
+	// If the bot did not specify a custom Pi model, carry over the user's saved
+	// defaultModel from ~/.pi/agent/settings.json whenever its provider matches.
+	if cfg.Model == "" && defModel != "" {
+		if cfg.Provider == "" || defProv == "" || strings.EqualFold(cfg.Provider, defProv) {
+			cfg.Model = defModel
+			if cfg.Provider == "" && defProv != "" {
+				cfg.Provider = defProv
+			}
+		}
+	}
+
 	usingPiAuth := false
 	var activeOAuthProvider string
 	if len(authCreds) > 0 {
 		if cfg.Provider == "" {
-			defProv := normalizePiProvider(piruntime.ReadPiDefaultProvider())
 			if defProv != "" {
 				if cred, ok := findCred(defProv); ok {
+					cfg.Provider = cred.Provider
 					usingPiAuth = true
 					if cred.IsOAuth {
 						activeOAuthProvider = cred.Provider
@@ -870,15 +884,38 @@ func (s *Server) dispatchPiBackgroundTask(ctx context.Context, bot *bots.BotProf
 	}, nil
 }
 
-// registerPiRuntimeRoutes mounts preflight check and one-click install routes
-// for Pi Agent CLI (@mariozechner/pi-coding-agent).
+// registerPiRuntimeRoutes mounts preflight check, model discovery, and one-click
+// install routes for Pi Agent CLI (@mariozechner/pi-coding-agent).
 func (s *Server) registerPiRuntimeRoutes(r *router.Registry) {
 	const group = "pi-runtime"
 
+	buildStatus := func(ctx context.Context, bin string) piruntime.SetupStatus {
+		st := s.piRuntime().CheckSetup(ctx, bin, s.enabledAlmaProviderNames(ctx))
+		if st.Installed {
+			var unset []string
+			for _, op := range piruntime.ReadPiOAuthProviders() {
+				unset = append(unset, oauthConflictingEnvVars(op)...)
+			}
+			extraEnv := s.resolvePiProviderEnv(ctx, "")
+			st.Models = s.piRuntime().ListModels(ctx, bin, extraEnv, unset)
+		}
+		return st
+	}
+
 	r.Handle(http.MethodGet, "/api/pi-runtime/status", group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		bin := strings.TrimSpace(req.URL.Query().Get("binary"))
-		st := s.piRuntime().CheckSetup(req.Context(), bin, s.enabledAlmaProviderNames(req.Context()))
-		httpx.JSON(w, req, http.StatusOK, st)
+		httpx.JSON(w, req, http.StatusOK, buildStatus(req.Context(), bin))
+		return nil
+	})
+
+	r.Handle(http.MethodGet, "/api/pi-runtime/models", group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+		bin := strings.TrimSpace(req.URL.Query().Get("binary"))
+		st := buildStatus(req.Context(), bin)
+		httpx.JSON(w, req, http.StatusOK, map[string]any{
+			"defaultProvider": st.DefaultProvider,
+			"defaultModel":    st.DefaultModel,
+			"models":          st.Models,
+		})
 		return nil
 	})
 
@@ -891,8 +928,7 @@ func (s *Server) registerPiRuntimeRoutes(r *router.Registry) {
 			httpx.Error(w, req, http.StatusBadRequest, err.Error())
 			return nil
 		}
-		st := s.piRuntime().CheckSetup(req.Context(), strings.TrimSpace(in.Binary), s.enabledAlmaProviderNames(req.Context()))
-		httpx.JSON(w, req, http.StatusOK, st)
+		httpx.JSON(w, req, http.StatusOK, buildStatus(req.Context(), strings.TrimSpace(in.Binary)))
 		return nil
 	})
 }

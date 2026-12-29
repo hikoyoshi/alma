@@ -199,6 +199,13 @@ export const BUILTIN_ACP_AGENTS: Record<string, AcpAgentSetting> = {
         defaultArgs: ['--experimental-acp'],
         installHint: 'npm install -g @google/gemini-cli',
     },
+    'pi-acp': {
+        packageName: 'pi-acp',
+        npxVersion: 'latest',
+        binName: 'pi-acp',
+        defaultArgs: [],
+        installHint: 'npm install -g pi-acp',
+    },
     // Command Code (Langbase) serves ACP itself: `cmd acp`. Its other bin names
     // are taken here, since `cmd` on Windows is cmd.exe. Sign-in is `cmd login`
     // in a terminal; the ACP session reuses it (Discord: ndemonctur).
