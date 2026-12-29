@@ -4328,7 +4328,8 @@
                 "showAll": "顯示全部（{{count}}）",
                 "people": "人物",
                 "noResults": "沒有找到。"
-            }
+            },
+            "piThinking": "Pi 思考強度："
         }
     },
     "main": {
@@ -8400,6 +8401,14 @@
             "autoThree": "{{a}}、{{b}} 和 {{c}}",
             "autoMore": "{{a}}、{{b}} 和另外 {{n}} 位",
             "create": "建立房間"
+        },
+        "pi": {
+            "thinking": "Pi 思考強度",
+            "thinkingDesc": "設定此機器人的 Pi 思考強度（--thinking），下一輪回覆立即生效。",
+            "defaultShort": "Pi 預設",
+            "modelTitle": "Pi 模型",
+            "modelDesc": "直接套用到此 Pi 機器人，下一輪回覆立即生效。",
+            "loadingModels": "正在載入 Pi 模型…"
         }
     }
 }

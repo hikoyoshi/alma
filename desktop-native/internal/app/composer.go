@@ -45,7 +45,11 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
 	busy := streaming || submitting
 	cur := a.pickModel()
 	m := a.cmpModel(cur)
-	noModel := cur == "" || (a.qwQuickChat() && len(a.models) == 0) // QuickChat.tsx: disabled={!selectedModel || models.length === 0}
+	var piBot *api.BotProfile
+	if !home && !a.qwQuickChat() && !sideDock {
+		piBot = a.piDMBot(key)
+	}
+	noModel := (cur == "" || (a.qwQuickChat() && len(a.models) == 0)) && piBot == nil // QuickChat.tsx: disabled={!selectedModel || models.length === 0}
 
 	if !home && !ux34IsDraftKey(key) {
 		a.cmpQueuePanel(c, p, key)
@@ -400,15 +404,20 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
 				} else if tools {
 					a.cmpCaps(c, p, key, busy, more)
 				}
-				// Like the model chip, it stays open while a reply streams:
-				// a level picked then is the next turn's (Discord: jym).
-				if m != nil && a.cmpSupportsReasoning(m) && !qc {
-					a.cmpReasoning(c, p, key, m, false)
+				if piBot != nil {
+					a.cmpPiThinking(c, p, key, piBot)
+					a.cmpPiModelChip(c, p, key, piBot, showLabel)
+				} else {
+					// Like the model chip, it stays open while a reply streams:
+					// a level picked then is the next turn's (Discord: jym).
+					if m != nil && a.cmpSupportsReasoning(m) && !qc {
+						a.cmpReasoning(c, p, key, m, false)
+					}
+					if m != nil && m.Capabilities.ImageOutput && !qc {
+						a.cmpImageAspect(c, p, key, m, busy)
+					}
+					a.cmpModelChip(c, p, key, cur, showLabel)
 				}
-				if m != nil && m.Capabilities.ImageOutput && !qc {
-					a.cmpImageAspect(c, p, key, m, busy)
-				}
-				a.cmpModelChip(c, p, key, cur, showLabel)
 				if !home && !qc {
 					a.contextGauge(c, p) // a side chat has it too (Discord: Kayphoon)
 				}

@@ -4314,7 +4314,8 @@
                 "showAll": "모두 표시 ({{count}})",
                 "people": "인물",
                 "noResults": "결과가 없어요."
-            }
+            },
+            "piThinking": "Pi 사고 강도:"
         }
     },
     "main": {
@@ -8494,6 +8495,14 @@
             "autoThree": "{{a}}, {{b}} & {{c}}",
             "autoMore": "{{a}}, {{b}} 외 {{n}}명",
             "create": "룸 만들기"
+        },
+        "pi": {
+            "thinking": "Pi 사고 강도",
+            "thinkingDesc": "이 봇의 Pi --thinking 수준을 설정합니다(다음 응답부터 즉시 적용).",
+            "defaultShort": "Pi 기본값",
+            "modelTitle": "Pi 모델",
+            "modelDesc": "이 Pi 봇에 바로 적용됩니다.",
+            "loadingModels": "Pi 모델 불러오는 중…"
         }
     }
 }

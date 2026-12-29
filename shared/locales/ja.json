@@ -4270,7 +4270,8 @@
                 "showAll": "すべて表示（{{count}}）",
                 "people": "人物",
                 "noResults": "見つかりませんでした。"
-            }
+            },
+            "piThinking": "Pi 思考強度:"
         }
     },
     "main": {
@@ -8418,6 +8419,14 @@
             "autoThree": "{{a}}、{{b}}、{{c}}",
             "autoMore": "{{a}}、{{b}} ほか {{n}} 名",
             "create": "ルームを作成"
+        },
+        "pi": {
+            "thinking": "Pi 思考強度",
+            "thinkingDesc": "このボットの Pi --thinking レベルを設定します（次の返信から即時反映）。",
+            "defaultShort": "Pi デフォルト",
+            "modelTitle": "Pi モデル",
+            "modelDesc": "この Pi ボットに直接適用されます。",
+            "loadingModels": "Pi モデルを読み込み中…"
         }
     }
 }

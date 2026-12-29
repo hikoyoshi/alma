@@ -4396,7 +4396,8 @@
                 "showAll": "Show all ({{count}})",
                 "people": "People",
                 "noResults": "Nothing found."
-            }
+            },
+            "piThinking": "Pi thinking:"
         }
     },
     "main": {
@@ -8576,6 +8577,14 @@
             "autoThree": "{{a}}, {{b}} & {{c}}",
             "autoMore": "{{a}}, {{b}} & {{n}} more",
             "create": "Create room"
+        },
+        "pi": {
+            "thinking": "Pi Thinking",
+            "thinkingDesc": "Sets Pi --thinking level for this bot (applies immediately on the next reply).",
+            "defaultShort": "Pi default",
+            "modelTitle": "Pi Model",
+            "modelDesc": "Applies directly to this Pi bot.",
+            "loadingModels": "Loading Pi models…"
         }
     }
 }

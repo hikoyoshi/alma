@@ -30,10 +30,11 @@ type botsSettingsState struct {
 	editModel     string
 	editBudget    string
 	editRuntime   string
-	editPiCwd     string
-	editPiBinary  string
-	editPiModel   string
-	editEnabled   bool
+	editPiCwd      string
+	editPiBinary   string
+	editPiModel    string
+	editPiThinking string
+	editEnabled    bool
 	editProactive bool
 	soulDraft     string
 	soulLoading   bool
@@ -129,9 +130,9 @@ func (a *App) botsSettingsSyncSelected(st *botsSettingsState) {
 
 // botEdit is what the editor's fields hold, Save Profile's part of them.
 type botEdit struct {
-	name, avatar, color, desc, model, budget     string
-	runtime, piCwd, piBinary, piModel            string
-	enabled, proactive                           bool
+	name, avatar, color, desc, model, budget           string
+	runtime, piCwd, piBinary, piModel, piThinking      string
+	enabled, proactive                                 bool
 }
 
 func botEditOf(b *api.BotProfile) botEdit {
@@ -153,6 +154,7 @@ func botEditOf(b *api.BotProfile) botEdit {
 		e.piCwd, _ = b.RuntimeConfig["cwd"].(string)
 		e.piBinary, _ = b.RuntimeConfig["binary"].(string)
 		e.piModel, _ = b.RuntimeConfig["model"].(string)
+		e.piThinking, _ = b.RuntimeConfig["thinking"].(string)
 	}
 	return e
 }
@@ -160,14 +162,14 @@ func botEditOf(b *api.BotProfile) botEdit {
 func (st *botsSettingsState) edit() botEdit {
 	return botEdit{name: st.editName, avatar: st.editAvatar, color: st.editColor, desc: st.editDesc,
 		model: st.editModel, budget: st.editBudget,
-		runtime: st.editRuntime, piCwd: st.editPiCwd, piBinary: st.editPiBinary, piModel: st.editPiModel,
+		runtime: st.editRuntime, piCwd: st.editPiCwd, piBinary: st.editPiBinary, piModel: st.editPiModel, piThinking: st.editPiThinking,
 		enabled: st.editEnabled, proactive: st.editProactive}
 }
 
 func (st *botsSettingsState) fill(e botEdit) {
 	st.editName, st.editAvatar, st.editColor, st.editDesc = e.name, e.avatar, e.color, e.desc
 	st.editModel, st.editBudget = e.model, e.budget
-	st.editRuntime, st.editPiCwd, st.editPiBinary, st.editPiModel = e.runtime, e.piCwd, e.piBinary, e.piModel
+	st.editRuntime, st.editPiCwd, st.editPiBinary, st.editPiModel, st.editPiThinking = e.runtime, e.piCwd, e.piBinary, e.piModel, e.piThinking
 	if st.editRuntime != "pi" {
 		st.editRuntime = "llm"
 	}
@@ -503,8 +505,18 @@ func (a *App) settingsBots(c *ui.Context, p *theme.Palette) {
 								g3ShellInput(c.Key("ed-pi-model"), p, &st.editPiModel, T("settings.bots.piModelPlaceholder", "Or type provider/model")).Grow(1).MinWidth(160)
 							})
 							ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-								ui.Text(c, T("settings.bots.piBinary", "Pi CLI:")).FontSize(textXs).TextColor(p.MutedForeground)
-								g3ShellInput(c.Key("ed-pi-bin"), p, &st.editPiBinary, "pi").Width(180)
+								ui.Text(c, T("settings.bots.piThinking", "Pi thinking:")).FontSize(textXs).TextColor(p.MutedForeground)
+								thinkOpts := make([]selOpt, 0, len(piThinkingOpts))
+								for _, o := range piThinkingOpts {
+									thinkOpts = append(thinkOpts, selOpt{value: o.value, label: o.label})
+								}
+								ui.Column(c).Width(160).Children(func() {
+									if v, ok := a.sw.sSelect(c, p, "bot-pi-thinking-"+selBot.ID, strings.ToLower(strings.TrimSpace(st.editPiThinking)), thinkOpts); ok {
+										st.editPiThinking = v
+									}
+								})
+								ui.Text(c, T("settings.bots.piBinary", "Pi CLI:")).FontSize(textXs).TextColor(p.MutedForeground).Margin(0, 0, 0, 6)
+								g3ShellInput(c.Key("ed-pi-bin"), p, &st.editPiBinary, "pi").Width(160)
 							})
 							a.botsPiOnboardingBox(c, p, st)
 						})
@@ -1060,6 +1072,9 @@ func (a *App) botsSaveProfile(st *botsSettingsState, botID string) {
 		}
 		if v := strings.TrimSpace(st.editPiModel); v != "" {
 			cfg["model"] = v
+		}
+		if v := strings.ToLower(strings.TrimSpace(st.editPiThinking)); v != "" {
+			cfg["thinking"] = v
 		}
 		if len(cfg) == 0 {
 			patch["runtimeConfig"] = nil

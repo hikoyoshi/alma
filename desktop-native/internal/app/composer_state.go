@@ -165,6 +165,8 @@ type cmpState struct {
 
 	cards cmpCards // the bar the hover cards share (composer_cards.go)
 
+	pi cmpPiState // Pi Agent Bot DM model & thinking chips (composer_pi.go)
+
 	drag bool // files dragged over the composer area
 
 	// the textarea: skill-token ranges for the text they were found in, and
@@ -1020,7 +1022,7 @@ func (a *App) cmpSubmit(key, text string) bool {
 		}
 	}
 	picks := a.cmp.picks[key] // pk_stage.go: staged element picks
-	if (strings.TrimSpace(text) == "" && len(atts) == 0 && len(picks) == 0 && !a.x1QuoteFor(key)) || a.pickModel() == "" {
+	if (strings.TrimSpace(text) == "" && len(atts) == 0 && len(picks) == 0 && !a.x1QuoteFor(key)) || (a.pickModel() == "" && a.piDMBot(key) == nil) {
 		return false
 	}
 	delete(a.cmp.picks, key)

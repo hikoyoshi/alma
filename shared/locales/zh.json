@@ -4394,7 +4394,8 @@
                 "showAll": "显示全部（{{count}}）",
                 "people": "人物",
                 "noResults": "没有找到。"
-            }
+            },
+            "piThinking": "Pi 思考强度："
         }
     },
     "main": {
@@ -8552,6 +8553,14 @@
             "autoThree": "{{a}}、{{b}} 和 {{c}}",
             "autoMore": "{{a}}、{{b}} 和另外 {{n}} 位",
             "create": "创建房间"
+        },
+        "pi": {
+            "thinking": "Pi 思考强度",
+            "thinkingDesc": "设置此机器人的 Pi 思考强度（--thinking），下一轮回复立即生效。",
+            "defaultShort": "Pi 默认",
+            "modelTitle": "Pi 模型",
+            "modelDesc": "直接应用到此 Pi 机器人，下一轮回复立即生效。",
+            "loadingModels": "正在加载 Pi 模型…"
         }
     }
 }

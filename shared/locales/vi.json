@@ -4276,7 +4276,8 @@
                 "showAll": "Hiện tất cả ({{count}})",
                 "people": "Mọi người",
                 "noResults": "Không tìm thấy gì."
-            }
+            },
+            "piThinking": "Mức suy luận Pi:"
         }
     },
     "main": {
@@ -8387,6 +8388,14 @@
             "autoThree": "{{a}}, {{b}} & {{c}}",
             "autoMore": "{{a}}, {{b}} & {{n}} nữa",
             "create": "Tạo phòng"
+        },
+        "pi": {
+            "thinking": "Suy luận Pi",
+            "thinkingDesc": "Đặt mức Pi --thinking cho bot này (áp dụng ngay ở lượt trả lời tiếp theo).",
+            "defaultShort": "Mặc định Pi",
+            "modelTitle": "Mô hình Pi",
+            "modelDesc": "Áp dụng trực tiếp cho Pi bot này.",
+            "loadingModels": "Đang tải mô hình Pi…"
         }
     }
 }
