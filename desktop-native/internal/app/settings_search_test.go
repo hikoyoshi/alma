@@ -225,52 +225,53 @@ func TestSettingsSearchJumps(t *testing.T) {
 	}
 }
 
-// The section list sits under its group headings, every section once.
+// The section list sits under its 4 labeled personal-assistant headings,
+// with no buried More drawer and no legacy developer/enterprise tabs.
 func TestSettingsSidebarGroups(t *testing.T) {
+	known := map[string]bool{}
+	for _, tab := range settingsTabs {
+		known[tab.id] = true
+	}
 	seen := map[string]int{}
 	for _, g := range settingsNavGroups {
+		if g.folded {
+			t.Errorf("group %q must not be folded under More", g.fallback)
+		}
 		for _, id := range g.ids {
+			if !known[id] {
+				t.Errorf("group %q names unknown section %q", g.fallback, id)
+			}
 			seen[id]++
 		}
 	}
-	for _, tab := range settingsTabs {
-		if seen[tab.id] != 1 {
-			t.Errorf("section %q is in %d groups", tab.id, seen[tab.id])
+	for id, n := range seen {
+		if n != 1 {
+			t.Errorf("section %q appears %d times in settingsNavGroups", id, n)
 		}
-		delete(seen, tab.id)
-	}
-	for id := range seen {
-		t.Errorf("group names unknown section %q", id)
 	}
 
 	sh := newSettingsHarness(t, "general", 2400)
 	sh.frames(20)
-	// Closed at first: the sections people use often, then More.
-	sh.inOrder(t, "General", "Chat", "Voice", "Providers", "MCP Servers", "Channels", "Remote Access", "About", "More")
-	for _, folded := range []string{"AI", "Prompts", "Computer", "Activity Recorder", "Connect", "People", "System", "Git", "Network", "Usage"} {
-		if sh.navHas(folded) {
-			t.Errorf("%q in the sidebar while More is closed", folded)
+	sh.inOrder(t,
+		"ASSISTANT", "General", "User Interface", "Bots & Rooms",
+		"AI & CAPABILITIES", "Providers", "Skills", "MCP Servers", "Memory", "Scheduled Tasks", "Voice",
+		"CONNECTIONS", "Channels", "Web Search",
+		"SYSTEM", "Data", "Network", "Keybindings", "About",
+	)
+	if runtime.GOOS == "darwin" {
+		sh.inOrder(t, "Keybindings", "Permissions", "About")
+	} else if sh.navHas("Permissions") {
+		t.Error("Permissions shown in sidebar off macOS")
+	}
+	for _, hidden := range []string{
+		"More", "Agents", "Projects", "Git", "Token Savings", "Prompts",
+		"Plugins", "Hooks", "Color Scheme", "Team", "Activity Recorder",
+		"Computer Use", "Appshots", "People", "Remote Access", "Browser Extension",
+		"Secrets", "Usage", "Chat", "Image Generation",
+	} {
+		if sh.navHas(hidden) {
+			t.Errorf("%q must not appear in the streamlined Manty sidebar", hidden)
 		}
-	}
-	sh.clickNav(t, "More")
-	sh.frames(3)
-	firstComputer := "Computer Use" // macOS-only (settingsMacOnlyTabs)
-	if runtime.GOOS != "darwin" {
-		firstComputer = "Activity Recorder"
-		for _, gone := range []string{"Computer Use", "Appshots"} {
-			if sh.navHas(gone) {
-				t.Errorf("%q in the sidebar off macOS", gone)
-			}
-		}
-	}
-	sh.inOrder(t, "About", "More", "AI", "Prompts", "Computer", firstComputer, "Connect", "People", "System", "Git", "Network", "Usage")
-	if !artPrefBool(settingsFoldPref, false) {
-		t.Error("More's click was not kept")
-	}
-	sh.clickNav(t, "More")
-	sh.frames(3)
-	if sh.navHas("Network") || artPrefBool(settingsFoldPref, true) {
-		t.Errorf("More did not close (pref %v): %q", artPrefBool(settingsFoldPref, true), sh.tt.Texts())
 	}
 }
 
@@ -314,45 +315,37 @@ func (sh *settingsHarness) inOrder(t *testing.T, texts ...string) {
 	}
 }
 
-// A section under More opened from elsewhere opens More for this window
-// and keeps the stored state; a search reaches a section under More.
-func TestSettingsSidebarMoreOpensForItsSection(t *testing.T) {
-	sh := newSettingsHarness(t, "network", 2400) // a deep link (showSettings)
-	sh.frames(20)
-	if !sh.a.sw.foldOpen || !sh.navHas("Network") || !sh.navHas("Usage") {
-		t.Fatalf("More closed with Network open: %q", sh.tt.Texts())
-	}
-	if artPrefBool(settingsFoldPref, false) {
-		t.Error("opening Network stored More as open")
+// Deep links to themeConfig redirect cleanly to ui, search skips hidden legacy
+// tabs, and searching for Assistant Profile jumps to the top of General.
+func TestSettingsStreamlinedNavAndRedirects(t *testing.T) {
+	sh := newSettingsHarness(t, "themeConfig", 1200)
+	sh.frames(10)
+	if sh.a.sw.tab != "ui" {
+		t.Fatalf("themeConfig opened tab %q, want ui", sh.a.sw.tab)
 	}
 
-	sh = newSettingsHarness(t, "general", 2400)
-	sh.frames(20)
-	if sh.a.sw.foldOpen || sh.navHas("Network") {
-		t.Fatalf("More open on General: %q", sh.tt.Texts())
+	// Hidden legacy tabs do not appear in search results.
+	for _, q := range []string{"Token Savings", "Activity Recorder", "Color Scheme"} {
+		if hits := sh.a.settingsSearch(q); len(hits) != 0 {
+			t.Errorf("search %q returned hidden hits: %+v", q, hits)
+		}
 	}
-	sh.tt.Key(0, ui.KeySlash)
-	sh.frames(2)
-	sh.tt.Type("proxy")
-	sh.frames(10)
-	if r, ok := sh.navFind("Proxy Settings"); !ok {
-		t.Fatalf("search found no Proxy Settings: %q", sh.tt.Texts())
-	} else {
-		sh.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+
+	// Searching "manty" / "photo" reaches the Assistant Profile card on General.
+	hits := sh.a.settingsSearch("photo")
+	found := false
+	for _, h := range hits {
+		if h.tab == "general" && h.anchor == "settings-general-profile" {
+			found = true
+			sh.a.settingsJump(h)
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("search for 'photo' did not find Assistant Profile: %+v", hits)
 	}
 	sh.frames(5)
-	if sh.a.sw.tab != "network" {
-		t.Fatalf("the hit opened tab %q", sh.a.sw.tab)
-	}
-	sh.a.sw.search = "" // the results stay after a hit is opened: end the search
-	sh.frames(5)
-	if sh.a.sw.tab != "network" || !sh.a.sw.foldOpen || !sh.navHas("Network") {
-		t.Fatalf("tab %q, More open %v: %q", sh.a.sw.tab, sh.a.sw.foldOpen, sh.tt.Texts())
-	}
-	// A visible section afterwards leaves More as it is.
-	sh.clickNav(t, "Chat")
-	sh.frames(3)
-	if sh.a.sw.tab != "chat" || !sh.a.sw.foldOpen {
-		t.Fatalf("tab %q, More open %v", sh.a.sw.tab, sh.a.sw.foldOpen)
+	if sh.a.sw.tab != "general" {
+		t.Fatalf("tab = %q, want general", sh.a.sw.tab)
 	}
 }

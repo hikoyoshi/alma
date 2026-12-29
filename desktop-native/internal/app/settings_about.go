@@ -121,8 +121,8 @@ func (a *App) settingsAbout(c *ui.Context, p *theme.Palette) {
 
 		// About.
 		aboutCard(c.Key("about"), p, func() {
-			aboutHeader(c, p, nil, T("settings.about.title", "About"), func() {
-				aboutAuthorLine(c, p, T("settings.about.description", "Alma is a polished desktop orchestrator for AI providers, crafted by <author>yetone</author>."))
+			aboutHeader(c, p, nil, T("settings.about.mantyTitle", "About Manty"), func() {
+				aboutDesc(c, p, T("settings.about.mantyDescription", "Manty is your personal AI assistant for daily planning, emails, documents, and web tasks."))
 			})
 			aboutSection(c, func() {
 				ui.Column(c).Gap(sgStackY).Children(func() {

@@ -1,6 +1,6 @@
 {
     "tray": {
-        "showApp": "Hiện Alma",
+        "showApp": "Hiện Manty",
         "quickChat": "Trò chuyện nhanh",
         "activityRecorder": "Ghi hoạt động",
         "recording": "đang ghi",
@@ -9,7 +9,7 @@
         "showDigest": "Xem tóm tắt hoạt động gần đây",
         "recorderSettings": "Mở cài đặt ghi…",
         "settings": "Cài đặt",
-        "quit": "Thoát Alma"
+        "quit": "Thoát Manty"
     },
     "personal": {
         "notice": {
@@ -46,7 +46,8 @@
                 "retries": "Vẫn lỗi sau {{count}} lần thử lại",
                 "unknown": "Chưa hoàn thành"
             }
-        }
+        },
+        "name": "Manty"
     },
     "timeClues": {
         "title": "Gợi ý thời gian",
@@ -156,7 +157,7 @@
         "partialCoverage": "Ngày của cuộc trò chuyện chỉ bao gồm các luồng đã mở; các luồng chưa đọc cũ hơn chưa được lập chỉ mục."
     },
     "app": {
-        "name": "Alma",
+        "name": "Manty",
         "description": "Giao diện desktop thanh lịch để điều phối nhà cung cấp AI",
         "updateBadge": {
             "label": "Có bản cập nhật",
@@ -295,7 +296,7 @@
         "settled": "Đã đánh dấu hoàn tất",
         "unsettled": "Đã chuyển lại về {{status}}",
         "serverDidNotStart": "Máy chủ Alma không khởi động được",
-        "serverStarting": "Đang khởi động máy chủ Alma…",
+        "serverStarting": "Đang khởi động máy chủ Manty…",
         "serverNotAnswering": "Máy chủ Alma không phản hồi",
         "continueTurn": "Tiếp tục",
         "retryTurn": "Thử lại",
@@ -1190,7 +1191,10 @@
         "generalGroups": {
             "models": "Mô hình",
             "behavior": "Hành vi",
-            "system": "Hệ thống"
+            "system": "Hệ thống",
+            "basics": "Ngôn ngữ & Cài đặt cơ bản",
+            "startupNotify": "Khởi động & Thông báo",
+            "helperModels": "Mô hình hỗ trợ mặc định"
         },
         "generalClient": {
             "noRow": "Chưa có cài đặt nào được lưu trên máy tính này",
@@ -1322,10 +1326,10 @@
         "about": {
             "copyVersion": "Sao chép phiên bản",
             "title": "Giới thiệu",
-            "description": "Alma là trình điều phối desktop hoàn thiện cho các nhà cung cấp AI, được tạo bởi <author>yetone</author>.",
+            "description": "Manty là trợ lý AI cá nhân của bạn cho việc lập kế hoạch hằng ngày, email, tài liệu và các tác vụ web.",
             "version": "Phiên bản hiện tại",
             "statusLabel": "Trạng thái cập nhật",
-            "remoteRestarting": "Alma trên máy đó đang khởi động lại để cập nhật.",
+            "remoteRestarting": "Manty trên máy tính đó đang khởi động lại để cập nhật.",
             "remoteAsked": "Xác nhận khởi động lại trên máy đó.",
             "checkUpdates": "Kiểm tra cập nhật",
             "checking": "Đang kiểm tra…",
@@ -1358,10 +1362,12 @@
                 "unsupported": "Bản dựng này không hỗ trợ tự cập nhật."
             },
             "feedback": "Gửi phản hồi",
-            "feedbackDesc": "Giúp chúng tôi cải thiện Alma bằng cách chia sẻ ý kiến, báo lỗi hoặc đề xuất tính năng.",
+            "feedbackDesc": "Giúp chúng tôi cải thiện Manty bằng cách chia sẻ ý kiến, báo lỗi hoặc đề xuất tính năng.",
             "discord": "Cộng đồng Discord",
             "discordDesc": "Tham gia máy chủ Discord của chúng tôi để giao lưu với người dùng khác, nhận trợ giúp và cập nhật tin tức.",
-            "joinDiscord": "Tham gia Discord"
+            "joinDiscord": "Tham gia Discord",
+            "mantyTitle": "Giới thiệu Manty",
+            "mantyDescription": "Manty là trợ lý AI cá nhân của bạn cho việc lập kế hoạch hằng ngày, email, tài liệu và các tác vụ web."
         },
         "memory": {
             "title": "Bộ nhớ",
@@ -4237,10 +4243,10 @@
                 "curio": "Tò mò"
             },
             "channels": "Kênh",
-            "channelsHint": "Các cuộc trò chuyện ở đây tiếp nối cuộc trò chuyện của bot này trong Alma — một ngữ cảnh ở mọi nơi.",
+            "channelsHint": "Các cuộc trò chuyện ở đây tiếp nối cuộc trò chuyện của bot này trong Manty — một ngữ cảnh ở mọi nơi.",
             "pluginChatsHint": "Các cuộc trò chuyện của plugin giữ một cuộc trò chuyện riêng với bot.",
             "unbind": "Bỏ liên kết",
-            "noChannels": "Chưa có cuộc trò chuyện nào — hãy nhắn cho bot Telegram, Discord, Feishu hoặc WeChat trước.",
+            "noChannels": "Chưa có cuộc trò chuyện nào — hãy nhắn cho bot Telegram hoặc Discord trước.",
             "bindById": "Thêm theo ID cuộc trò chuyện…",
             "chatIdPlaceholder": "ID cuộc trò chuyện",
             "bind": "Liên kết",
@@ -4277,7 +4283,10 @@
                 "people": "Mọi người",
                 "noResults": "Không tìm thấy gì."
             },
-            "piThinking": "Mức suy luận Pi:"
+            "piThinking": "Mức suy luận Pi:",
+            "piSetupManagedBadge": "Do Manty quản lý",
+            "piSetupCliMissing": "Pi CLI (@mariozechner/pi-coding-agent) chưa được cài đặt. Cài đặt vào thư mục cục bộ của Manty ngay bây giờ? (Không cần thay đổi PATH hay khởi động lại.)",
+            "piSetupAutoNote": "Manty cũng sẽ tự động cài đặt khi bạn gửi tin nhắn đầu tiên."
         },
         "google": {
             "heading": "Personal Google Services",
@@ -4318,7 +4327,50 @@
             "msgDisconnected": "Disconnected personal Google OAuth.",
             "askAlmaPromptBrowser": "Please help me set up Personal Google Services using Zero-Setup Browser Sign-in mode (free personal @gmail.com account, no Google Cloud Console). Selected services: {{services}}. Check current status (`node scripts/gws.mjs status`), verify my browser login session for those services via `alma iab`, and confirm how to search/read/use them.",
             "askAlmaPromptSelected": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) via OAuth API step by step. Only enable and connect these selected services: {{services}} (do NOT connect unselected services). Remember: for personal @gmail.com accounts, on OAuth Consent Screen choose External (NOT Internal) and add my @gmail.com under Test users. My callback Redirect URI is {{redirectUri}}. Check current status first (`node scripts/gws.mjs status`), help me enable only the needed APIs and import client_secret.json, then start authorization.",
-            "askAlmaPromptChoose": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup."
+            "askAlmaPromptChoose": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup.",
+            "askAlmaBtn": "Nhờ Manty thiết lập",
+            "setupCheckHeading": "Hướng dẫn thiết lập dịch vụ Google cá nhân"
+        },
+        "nav": {
+            "assistant": "Trợ lý",
+            "aiTools": "AI & Khả năng",
+            "connections": "Kết nối",
+            "system": "Hệ thống"
+        },
+        "pageDesc": {
+            "general": "Tùy chỉnh hồ sơ, ngôn ngữ, khởi động và thông báo của Manty",
+            "ui": "Chuyển đổi giữa giao diện Sáng, Tối hoặc Hệ thống và điều chỉnh cỡ chữ",
+            "bots": "Quản lý Manty, trợ lý tùy chỉnh, môi trường Pi Agent và phòng cộng tác",
+            "providers": "Kết nối mô hình AI qua khóa API hoặc gói đăng ký OAuth",
+            "skills": "Bật hoặc cài đặt các kỹ năng chuyên biệt cho Manty",
+            "mcp": "Kết nối công cụ và dịch vụ bên ngoài qua Model Context Protocol",
+            "memory": "Kiểm soát những gì Manty ghi nhớ xuyên suốt các cuộc trò chuyện",
+            "cron": "Thiết lập lịch trình tự động, kiểm tra định kỳ và lời nhắc",
+            "whisper": "Cấu hình nhập liệu giọng nói và đầu ra đọc to",
+            "channels": "Kết nối dịch vụ Google cá nhân, Telegram, Discord và Email",
+            "websearch": "Chọn cách Manty tìm kiếm và đọc các trang trên web",
+            "data": "Sao lưu, xuất hoặc quản lý dữ liệu trợ lý cục bộ của bạn",
+            "network": "Cấu hình proxy HTTP/SOCKS và thời gian chờ kết nối",
+            "keybindings": "Xem và tùy chỉnh phím tắt bàn phím",
+            "permissions": "Quản lý quyền hệ thống macOS cho Manty",
+            "about": "Thông tin phiên bản, cập nhật và phản hồi cho Manty"
+        },
+        "profile": {
+            "section": "Hồ sơ trợ lý",
+            "defaultName": "Manty",
+            "loading": "Đang tải hồ sơ trợ lý…",
+            "subtitle": "Cá nhân hóa ảnh, tên và tiểu sử cho trợ lý của bạn.",
+            "avatarTooltip": "Nhấn để tùy chỉnh ảnh đại diện hoặc tải ảnh lên",
+            "uploadPhoto": "Tải ảnh lên",
+            "customizeAvatar": "Tùy chỉnh ảnh đại diện",
+            "hideAvatarPicker": "Ẩn bộ chọn ảnh đại diện",
+            "nameLabel": "Tên trợ lý",
+            "namePlaceholder": "Manty",
+            "bioLabel": "Giới thiệu ngắn",
+            "bioPlaceholder": "Trợ lý cá nhân cho việc lập kế hoạch, email, tài liệu và nghiên cứu",
+            "save": "Lưu hồ sơ",
+            "saving": "Đang lưu…",
+            "saved": "Đã cập nhật hồ sơ"
         }
     },
     "main": {
@@ -4330,15 +4382,36 @@
             "connect": "Kết nối",
             "moreProviders": "Thêm nhà cung cấp",
             "failed": "Không thể kết nối: {{error}}",
-            "noModels": "Không tìm thấy mô hình nào cho nhà cung cấp này."
+            "noModels": "Không tìm thấy mô hình nào cho nhà cung cấp này.",
+            "noEnabledTitle": "Chưa có mô hình nào được bật"
         },
         "heroTitle": "Bắt đầu từ đâu nhỉ?",
-        "heroSubtitle": "Một ý tưởng, một ý chưa trọn, một đoạn dán — Alma lo phần còn lại.",
+        "heroSubtitle": "Trợ lý AI cá nhân của bạn cho email, tài liệu, lịch trình, tác vụ web và lập kế hoạch hằng ngày.",
         "inputPlaceholder": "Nhập gì đó. Bất cứ điều gì.",
         "send": "Gửi",
         "suggestionsLoading": "Đang xem bối cảnh…",
         "connectToStartIOS": "Kết nối với Mac của bạn — hoặc cấu hình nhà cung cấp — để bắt đầu trò chuyện",
-        "openConnection": "Thiết lập kết nối"
+        "openConnection": "Thiết lập kết nối",
+        "heroGreeting": "Xin chào, tôi là {{name}}",
+        "customizeAvatarTooltip": "Nhấn để tùy chỉnh ảnh và tên của {{name}}",
+        "homePlaceholder": "Hỏi {{name}} bất cứ điều gì — email, tài liệu, lịch trình hoặc tìm kiếm web…",
+        "setupBannerTitle": "Kết nối mô hình AI để kích hoạt {{name}}",
+        "setupBannerDesc": "Thêm khóa API của nhà cung cấp AI, đăng nhập hoặc thiết lập trợ lý đăng ký Pi để bắt đầu trò chuyện.",
+        "setupBannerEnableDesc": "Bật ít nhất một mô hình trong Cài đặt hoặc thiết lập trợ lý đăng ký Pi.",
+        "setupModelsBtn": "Cấu hình mô hình AI",
+        "setupPiBtn": "Thiết lập trợ lý Pi",
+        "starterPlanTitle": "Lập kế hoạch hôm nay",
+        "starterPlanDesc": "Danh sách việc cần làm và lịch trình tương tác",
+        "starterPlanPrompt": "Hãy giúp tôi lập kế hoạch cho hôm nay với danh sách việc cần làm tương tác và lịch trình theo khung giờ. Trước tiên hãy hỏi tôi về các ưu tiên hàng đầu hôm nay.",
+        "starterEmailTitle": "Soạn email",
+        "starterEmailDesc": "Xem lại và chỉnh sửa trước khi gửi",
+        "starterEmailPrompt": "Hãy giúp tôi soạn một email. Trước tiên hãy hỏi người nhận và các ý chính, sau đó hiển thị thẻ xác nhận tương tác để tôi xem lại và chỉnh sửa trước khi gửi.",
+        "starterDriveTitle": "Sắp xếp Drive & tài liệu",
+        "starterDriveDesc": "Tìm tệp, tóm tắt tài liệu hoặc bảng tính",
+        "starterDrivePrompt": "Hãy kiểm tra Google Drive của tôi để tìm các tài liệu hoặc bảng tính gần đây và giúp tôi sắp xếp hoặc tóm tắt những mục cần chú ý.",
+        "starterWebTitle": "Nghiên cứu trên web",
+        "starterWebDesc": "Tìm kiếm, so sánh và tóm tắt",
+        "starterWebPrompt": "Hãy tìm kiếm trên web để so sánh các lựa chọn và tóm tắt những phát hiện chính về chủ đề tôi chọn. Trước tiên hãy hỏi tôi hôm nay muốn tìm hiểu chủ đề gì."
     },
     "languageSwitcher": {
         "placeholder": "Ngôn ngữ"
@@ -4734,7 +4807,9 @@
             "archiveGroup": "Lưu trữ nhóm",
             "ungroupAll": "Bỏ nhóm tất cả",
             "menu": "Tuỳ chọn nhóm"
-        }
+        },
+        "switchToDark": "Chuyển sang chế độ tối",
+        "switchToLight": "Chuyển sang chế độ sáng"
     },
     "windowControls": {
         "minimize": "Thu nhỏ",

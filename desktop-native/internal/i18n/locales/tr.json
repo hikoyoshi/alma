@@ -1,6 +1,6 @@
 {
     "tray": {
-        "showApp": "Alma'ı göster",
+        "showApp": "Manty'yi göster",
         "quickChat": "Hızlı sohbet",
         "activityRecorder": "Etkinlik Kaydedici",
         "recording": "Kayıt",
@@ -9,7 +9,7 @@
         "showDigest": "Son etkinlik özetini göster",
         "recorderSettings": "Kaydedici ayarlarını aç…",
         "settings": "Ayarlar",
-        "quit": "Alma'ı Kapat"
+        "quit": "Manty'den Çık"
     },
     "personal": {
         "notice": {
@@ -46,7 +46,8 @@
                 "retries": "{{count}} deneme sonrasında hâlâ başarısız",
                 "unknown": "Tamamlanamadı"
             }
-        }
+        },
+        "name": "Manty"
     },
     "timeClues": {
         "title": "Zaman İpuçları",
@@ -156,7 +157,7 @@
         "partialCoverage": "Konuşma tarihleri sadece açılan parçaları kapsar; daha eski okunmamış parçalar henüz dizinlenmemiş."
     },
     "app": {
-        "name": "Alma",
+        "name": "Manty",
         "description": "AI sağlayıcı orkestrasyonu için şık bir masaüstü uygulaması",
         "updateBadge": {
             "label": "Güncelleme Mevcut",
@@ -295,7 +296,7 @@
         "settled": "Yapıldı olarak işaretlendi",
         "unsettled": "{{status}}a geri taşındı",
         "serverDidNotStart": "Alma sunucusu başlamadı",
-        "serverStarting": "Alma sunucusu başlatılıyor…",
+        "serverStarting": "Manty sunucusu başlatılıyor…",
         "serverNotAnswering": "Alma sunucusu yanıt vermiyor",
         "continueTurn": "Devam et",
         "retryTurn": "Tekrar dene",
@@ -1191,7 +1192,10 @@
         "generalGroups": {
             "models": "Modeller",
             "behavior": "Davranış",
-            "system": "Sistem"
+            "system": "Sistem",
+            "basics": "Dil ve Temel Ayarlar",
+            "startupNotify": "Başlangıç ve Bildirimler",
+            "helperModels": "Varsayılan Yardımcı Modeller"
         },
         "generalClient": {
             "noRow": "Bu bilgisayarda henüz ayar kaydedilmedi",
@@ -1323,10 +1327,10 @@
         "about": {
             "copyVersion": "Sürümü kopyala",
             "title": "Hakkında",
-            "description": "<author>yetone</author>'in yapay zeka sağlayıcıları için cilalı bir masaüstü orchestrasyon aracı.",
+            "description": "Manty; günlük planlama, e-postalar, belgeler ve web görevleri için kişisel yapay zeka asistanınızdır.",
             "version": "Mevcut sürüm",
             "statusLabel": "Güncelleme durumu",
-            "remoteRestarting": "Bu bilgisayardaki Alma güncelleme için yeniden başlıyor.",
+            "remoteRestarting": "O bilgisayardaki Manty güncelleme için yeniden başlatılıyor.",
             "remoteAsked": "O bilgisayarda yeniden başlatmayı onayla.",
             "checkUpdates": "Güncelleme ara",
             "checking": "Kontrol ediliyor...",
@@ -1359,10 +1363,12 @@
                 "unsupported": "Bu derlemede otomatik güncelleme desteklenmiyor."
             },
             "feedback": "Geri Bildirim gönder",
-            "feedbackDesc": "Alma'yı geliştirmek için düşüncelerinizi paylaş, hataları bildir veya özellik iste.",
+            "feedbackDesc": "Düşüncelerinizi paylaşarak, hata bildirerek veya özellik talep ederek Manty'yi geliştirmemize yardımcı olun.",
             "discord": "Discord Topluluğu",
             "discordDesc": "Diğer kullanıcılarla bağlantı, yardım al ve güncellemek için Discord sunucumuz'a katıl.",
-            "joinDiscord": "Discord'a katıl"
+            "joinDiscord": "Discord'a katıl",
+            "mantyTitle": "Manty Hakkında",
+            "mantyDescription": "Manty; günlük planlama, e-postalar, belgeler ve web görevleri için kişisel yapay zeka asistanınızdır."
         },
         "memory": {
             "title": "Bellek",
@@ -4247,10 +4253,10 @@
                 "curio": "Meraklı"
             },
             "channels": "Kanallar",
-            "channelsHint": "Buradaki sohbetler, Alma'da bu botun konuşmasını devam ettirir — her yerde tek bir bağlam.",
+            "channelsHint": "Buradaki sohbetler, Manty'de bu botun konuşmasını devam ettirir — her yerde tek bir bağlam.",
             "pluginChatsHint": "Eklenti sohbetleri botla ayrı bir konuşma sürdürür.",
             "unbind": "Bağlantıyı Kes",
-            "noChannels": "Henüz sohbet yok — önce Telegram, Discord, Feishu veya WeChat botuna mesaj gönderin.",
+            "noChannels": "Henüz sohbet yok — önce Telegram veya Discord botuna mesaj gönderin.",
             "bindById": "Sohbet ID'siyle ekle…",
             "chatIdPlaceholder": "Sohbet ID'si",
             "bind": "Bağla",
@@ -4294,7 +4300,10 @@
             "pictureUnreadable": "Bu resim okunamıyor. PNG, JPEG, WebP veya GIF kullanın.",
             "tryAgain": "Tekrar deneyin",
             "unanswered": "Alma’nın sunucusu şu anda botlar ve odalar için yanıt vermiyor. Alma’yı yeniden başlatın; işe yaramazsa en yeni sürümü yeniden kurun.",
-            "piThinking": "Pi düşünme düzeyi:"
+            "piThinking": "Pi düşünme düzeyi:",
+            "piSetupManagedBadge": "Manty tarafından yönetiliyor",
+            "piSetupCliMissing": "Pi CLI (@mariozechner/pi-coding-agent) henüz yüklü değil. Şimdi Manty'nin yerel dizinine yüklensin mi? (PATH değişikliği veya yeniden başlatma gerekmez.)",
+            "piSetupAutoNote": "Manty ilk mesajınızda bunu otomatik olarak da yükleyecektir."
         },
         "google": {
             "heading": "Personal Google Services",
@@ -4335,7 +4344,50 @@
             "msgDisconnected": "Disconnected personal Google OAuth.",
             "askAlmaPromptBrowser": "Please help me set up Personal Google Services using Zero-Setup Browser Sign-in mode (free personal @gmail.com account, no Google Cloud Console). Selected services: {{services}}. Check current status (`node scripts/gws.mjs status`), verify my browser login session for those services via `alma iab`, and confirm how to search/read/use them.",
             "askAlmaPromptSelected": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) via OAuth API step by step. Only enable and connect these selected services: {{services}} (do NOT connect unselected services). Remember: for personal @gmail.com accounts, on OAuth Consent Screen choose External (NOT Internal) and add my @gmail.com under Test users. My callback Redirect URI is {{redirectUri}}. Check current status first (`node scripts/gws.mjs status`), help me enable only the needed APIs and import client_secret.json, then start authorization.",
-            "askAlmaPromptChoose": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup."
+            "askAlmaPromptChoose": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup.",
+            "askAlmaBtn": "Manty'den Kurmasını İste",
+            "setupCheckHeading": "Kişisel Google Hizmetleri Kurulum Kılavuzu"
+        },
+        "nav": {
+            "assistant": "Asistan",
+            "aiTools": "Yapay Zeka ve Yetenekler",
+            "connections": "Bağlantılar",
+            "system": "Sistem"
+        },
+        "pageDesc": {
+            "general": "Manty'nin profilini, dilini, başlangıcını ve bildirimlerini özelleştirin",
+            "ui": "Açık, Koyu veya Sistem temaları arasında geçiş yapın ve metin boyutunu ayarlayın",
+            "bots": "Manty'yi, özel asistanları, Pi Agent çalışma zamanını ve ortak odaları yönetin",
+            "providers": "API anahtarları veya OAuth abonelikleri aracılığıyla yapay zeka modellerini bağlayın",
+            "skills": "Manty için özel yetenekleri etkinleştirin veya yükleyin",
+            "mcp": "Model Context Protocol üzerinden harici araç ve hizmetleri bağlayın",
+            "memory": "Manty'nin konuşmalar arasında neleri hatırlayacağını kontrol edin",
+            "cron": "Otomatik zamanlamalar, düzenli kontroller ve hatırlatıcılar ayarlayın",
+            "whisper": "Sesten metne girişi ve sesli okuma çıkışını yapılandırın",
+            "channels": "Kişisel Google hizmetlerini, Telegram'ı, Discord'u ve E-postayı bağlayın",
+            "websearch": "Manty'nin web'de nasıl arama yapacağını ve sayfaları nasıl okuyacağını seçin",
+            "data": "Yerel asistan verilerinizi yedekleyin, dışa aktarın veya yönetin",
+            "network": "HTTP/SOCKS proxy'lerini ve bağlantı zaman aşımlarını yapılandırın",
+            "keybindings": "Klavye kısayollarını görüntüleyin ve özelleştirin",
+            "permissions": "Manty için macOS sistem izinlerini yönetin",
+            "about": "Manty sürüm ayrıntıları, güncellemeler ve geri bildirim"
+        },
+        "profile": {
+            "section": "Asistan Profili",
+            "defaultName": "Manty",
+            "loading": "Asistan profili yükleniyor…",
+            "subtitle": "Asistanınızın fotoğrafını, adını ve biyografisini kişiselleştirin.",
+            "avatarTooltip": "Avatarı özelleştirmek veya fotoğraf yüklemek için tıklayın",
+            "uploadPhoto": "Fotoğraf Yükle",
+            "customizeAvatar": "Avatarı Özelleştir",
+            "hideAvatarPicker": "Avatar Seçiciyi Gizle",
+            "nameLabel": "Asistan Adı",
+            "namePlaceholder": "Manty",
+            "bioLabel": "Kısa Biyografi",
+            "bioPlaceholder": "Planlama, e-postalar, belgeler ve araştırma için kişisel asistan",
+            "save": "Profili Kaydet",
+            "saving": "Kaydediliyor…",
+            "saved": "Profil güncellendi"
         }
     },
     "main": {
@@ -4347,15 +4399,36 @@
             "connect": "Bağlan",
             "moreProviders": "Daha fazla sağlayıcı",
             "failed": "Bağlanılamadı: {{error}}",
-            "noModels": "Bu sağlayıcı için hiçbir model bulunamadı."
+            "noModels": "Bu sağlayıcı için hiçbir model bulunamadı.",
+            "noEnabledTitle": "Etkinleştirilmiş model yok"
         },
         "heroTitle": "Nereden başlayalım?",
-        "heroSubtitle": "Bir fikir, yarım düşünce, bir yapıştırma — Alma oradan devam eder.",
+        "heroSubtitle": "E-postalar, belgeler, programlar, web görevleri ve günlük planlama için kişisel yapay zeka asistanınız.",
         "inputPlaceholder": "Bir şeyler yazın. Her şey.",
         "send": "Gönder",
         "suggestionsLoading": "Oda okunuyor…",
         "connectToStartIOS": "Sohbet başlatmak için Mac'inize bağlanın — veya bir sağlayıcı yapılandırın.",
-        "openConnection": "Bağlantıyı Kur"
+        "openConnection": "Bağlantıyı Kur",
+        "heroGreeting": "Merhaba, ben {{name}}",
+        "customizeAvatarTooltip": "{{name}} fotoğrafını ve adını özelleştirmek için tıklayın",
+        "homePlaceholder": "{{name}}'a her şeyi sorun — e-postalar, belgeler, programlar veya web araştırması…",
+        "setupBannerTitle": "{{name}}'ı etkinleştirmek için bir yapay zeka modeli bağlayın",
+        "setupBannerDesc": "Sohbete başlamak için bir yapay zeka sağlayıcı API anahtarı ekleyin, oturum açın veya bir Pi abonelik asistanı kurun.",
+        "setupBannerEnableDesc": "Ayarlar'da en az bir modeli etkinleştirin veya bir Pi abonelik asistanı kurun.",
+        "setupModelsBtn": "Yapay Zeka Modellerini Yapılandır",
+        "setupPiBtn": "Pi Asistanını Kur",
+        "starterPlanTitle": "Günümü planla",
+        "starterPlanDesc": "Etkileşimli yapılacaklar listesi ve program",
+        "starterPlanPrompt": "Etkileşimli bir yapılacaklar listesi ve zaman bloklu programla günümü planlamama yardım et. Önce bana bugünkü en önemli önceliklerimi sor.",
+        "starterEmailTitle": "E-posta taslağı oluştur",
+        "starterEmailDesc": "Göndermeden önce inceleyin ve düzenleyin",
+        "starterEmailPrompt": "Bir e-posta taslağı hazırlamama yardım et. Önce kime gönderileceğini ve ana noktaları sor, ardından göndermeden önce inceleyip düzenleyebilmem için etkileşimli bir onay kartı sun.",
+        "starterDriveTitle": "Drive ve belgeleri düzenle",
+        "starterDriveDesc": "Dosya bul, belge veya tabloları özetle",
+        "starterDrivePrompt": "Son belgeleri veya e-tabloları bulmak için Google Drive'ımı kontrol et ve dikkat gerektirenleri düzenlememe veya özetlememe yardım et.",
+        "starterWebTitle": "Web'de araştır",
+        "starterWebDesc": "Ara, karşılaştır ve özetle",
+        "starterWebPrompt": "Seçtiğim bir konuda seçenekleri karşılaştırmak ve temel bulguları özetlemek için web'de arama yap. Önce bugün neyi araştırmak istediğimi sor."
     },
     "languageSwitcher": {
         "placeholder": "Dil"
@@ -4751,7 +4824,9 @@
             "title": "Kalan kota",
             "pin": "Kenar çubuğunda göster",
             "unpin": "Kenar çubuğundan çıkar"
-        }
+        },
+        "switchToDark": "Koyu moda geç",
+        "switchToLight": "Açık moda geç"
     },
     "windowControls": {
         "minimize": "Küçült",

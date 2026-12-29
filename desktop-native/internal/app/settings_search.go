@@ -28,19 +28,28 @@ type settingsNavGroup struct {
 	folded        bool
 }
 
-// settingsNavGroups orders every settingsTabs entry once (a test holds it
-// to that); settingsTabs keeps its own order for the retro tab strip. The
-// sections people open often come first, without headings; the rest fold
-// under More, closed until opened, so the list reads short at a glance
-// (X: @Alex540545947 — "好多功能不知道是啥…是不是做做减法").
+// settingsNavGroups organizes the Settings sidebar into 4 clear personal
+// assistant sections with no buried "More" drawer. Legacy/dev tabs stay
+// registered in settingsPages so deep links never break, while only these
+// curated sections appear in the sidebar and search results.
 var settingsNavGroups = []settingsNavGroup{
-	{"", "", []string{"general", "chat", "ui", "themeConfig", "keybindings", "whisper"}, false},
-	{"", "", []string{"providers", "agents", "workspace", "skills", "mcp", "channels", "mobileRelay"}, false},
-	{"", "", []string{"about"}, false},
-	{"settings.navGroups.ai", "AI", []string{"prompts", "memory", "plugins", "hooks", "cron", "imageGen", "websearch", "rtkSavings"}, true},
-	{"settings.navGroups.computer", "Computer", []string{"computer-use", "activity", "appshots", "chromeRelay"}, true},
-	{"settings.navGroups.connect", "Connect", []string{"people", "team", "personal", "bots"}, true},
-	{"settings.navGroups.system", "System", []string{"git", "network", "secrets", "permissions", "data", "usage"}, true},
+	{"settings.nav.assistant", "Assistant", []string{"general", "ui", "bots"}, false},
+	{"settings.nav.aiTools", "AI & Capabilities", []string{"providers", "skills", "mcp", "memory", "cron", "whisper"}, false},
+	{"settings.nav.connections", "Connections", []string{"channels", "websearch"}, false},
+	{"settings.nav.system", "System", []string{"data", "network", "keybindings", "permissions", "about"}, false},
+}
+
+// settingsTabInNav reports whether id is shown in the streamlined Manty
+// Settings sidebar and search index.
+func settingsTabInNav(id string) bool {
+	for _, g := range settingsNavGroups {
+		for _, x := range g.ids {
+			if x == id {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // settingsTabFolded: the section is under More.
@@ -81,7 +90,6 @@ func (a *App) settingsNavList(c *ui.Context, p *theme.Palette) {
 }
 
 func (a *App) settingsNavRows(c *ui.Context, p *theme.Palette) {
-	s := &a.sw
 	if a.swClientOnly() { // six sections: nothing to group or fold
 		for _, id := range gd1ClientTabs {
 			if t, ok := settingsTabByID(id); ok {
@@ -93,106 +101,39 @@ func (a *App) settingsNavRows(c *ui.Context, p *theme.Palette) {
 		}
 		return
 	}
-	if !s.foldInit {
-		s.foldInit = true
-		s.foldOpen = artPrefBool(settingsFoldPref, false)
-	}
-	// A section under More opened from elsewhere (search, a deep link, a
-	// menu) opens More and brings its row into view; the stored state is
-	// the user's click alone.
-	if s.tab != s.foldTab {
-		s.foldTab = s.tab
-		if settingsTabFolded(s.tab) {
-			s.foldOpen, s.navReveal = true, true
-		}
-	}
-	listed := map[string]bool{}
-	group := func(gi int, g settingsNavGroup) {
+	shownGroups := 0
+	for gi, g := range settingsNavGroups {
 		if !slices.ContainsFunc(g.ids, a.swTabShown) {
-			return // none of it here (a remote chat's Settings): no gap either
+			continue // none of it here (a remote chat's Settings): no heading either
 		}
 		if g.key != "" {
-			settingsNavHeading(c.Key(gi), p, i18n.T(g.key, g.fallback))
-		} else if gi > 0 {
+			top := float32(sgStep16)
+			if shownGroups == 0 {
+				top = sgStep6
+			}
+			settingsNavHeadingAt(c.Key(gi), p, i18n.T(g.key, g.fallback), top)
+		} else if shownGroups > 0 {
 			ui.Box(c.Key(gi)).Height(sgStep10)
 		}
+		shownGroups++
 		for _, id := range g.ids {
 			if t, ok := settingsTabByID(id); ok && a.swTabShown(id) {
-				listed[id] = true
 				a.settingsNavRow(c, p, t)
 			}
-		}
-	}
-	anyFolded := false
-	for gi, g := range settingsNavGroups {
-		if !g.folded {
-			group(gi, g)
-			continue
-		}
-		for _, id := range g.ids {
-			anyFolded = anyFolded || a.swTabShown(id)
-		}
-	}
-	if anyFolded {
-		ui.Box(c.Key("fold-gap")).Height(sgStep10)
-		a.settingsNavFold(c, p)
-		if s.foldOpen {
-			for gi, g := range settingsNavGroups {
-				if g.folded {
-					group(gi, g)
-				}
-			}
-		}
-	}
-	for _, t := range settingsTabs { // a section added later still shows
-		if !listed[t.id] && a.swTabShown(t.id) && !settingsTabFolded(t.id) {
-			a.settingsNavRow(c, p, t)
 		}
 	}
 	a.swMineRows(c, p) // rc_settings_pick.go
 }
 
-type navFoldChevKey struct{}
-
-// settingsNavFold is More's row: a nav row in --muted whose chevron turns
-// down as it opens (120ms, strong ease-out), as a page's Advanced fold
-// does (sAdvanced); the sections under it appear at once.
-func (a *App) settingsNavFold(c *ui.Context, p *theme.Palette) {
-	s := &a.sw
-	open := s.foldOpen
-	label := i18n.T("settings.navGroups.more", "More")
-	b := ui.ButtonBase(c.Key("nav-fold")).Height(swNavH).Margin(swNavSeam, sgStep10).Padding(0, sgStep8).Radius(mgRowRadius).
-		Gap(mgNavGap).AlignItems(ui.Center).Label(label)
-	fg := p.MutedForeground
-	if b.Hovered() {
-		b.Background(sbHoverFill(p))
-		fg = p.Foreground
-	}
-	b.Transition(colorFade(hoverDuration))
-	fg = fadeColor(b, fgKey{}, fg, hoverDuration)
-	deg := float32(-90)
-	if open {
-		deg = 0
-	}
-	deg = b.AnimateWith(navFoldChevKey{}, deg, hoverDuration, a2PulseEase)
-	b.Children(func() {
-		ui.Box(c).Size(swNavIcon, swNavIcon).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, siChevronDown).Size(13, 13).TextColor(fg).Rotate(deg)
-		})
-		ui.Text(c, label).Grow(1).TextAlign(ui.Start).FontSize(mgText).FontWeight(sbRowWeight(false)).LineHeight(1.25).
-			TextColor(fg).MaxLines(1).Ellipsis("…")
-	})
-	if b.Clicked() {
-		s.foldOpen = !open
-		artPrefSet(settingsFoldPref, s.foldOpen)
-	}
+// settingsNavHeading is a crisp 11px uppercase muted section label,
+// aligned with the nav rows' icons.
+func settingsNavHeading(c *ui.Context, p *theme.Palette, label string) {
+	settingsNavHeadingAt(c, p, label, sgStep16)
 }
 
-// settingsNavHeading is Magpie's .nav-gl: an 11px --muted group label at
-// 500, spaced .04em, 14 above and 4 below, in line with the rows' icons.
-func settingsNavHeading(c *ui.Context, p *theme.Palette, label string) {
-	ui.Text(c, label).Padding(mgNavGlTop, sgStep10+sgStep8, sgStep4, sgStep10+sgStep8).FontSize(mgTextLabel).LineHeight(1.3).FontWeight(500).
-		LetterSpacing(.04 * mgTextLabel).TextColor(p.MutedForeground).TextAlign(ui.Start).MaxLines(1).Ellipsis("…")
+func settingsNavHeadingAt(c *ui.Context, p *theme.Palette, label string, top float32) {
+	ui.Text(c, strings.ToUpper(label)).Padding(top, sgStep10+sgStep8, sgStep4, sgStep10+sgStep8).FontSize(11).LineHeight(1.35).FontWeight(600).
+		LetterSpacing(0.05 * 11).TextColor(p.MutedForeground).TextAlign(ui.Start).MaxLines(1).Ellipsis("…")
 }
 
 // ---- search ----
@@ -212,6 +153,7 @@ var settingsExtra = []struct {
 	tab, anchor, key, fallback, keywords string
 	goos                                 string // only on this OS, when set
 }{
+	{"general", "settings-general-profile", "settings.profile.section", "Assistant Profile", "profile photo avatar name manty bio 個人資料 照片 頭像 名稱 簡介 头像 名称", ""},
 	{"general", "settings-general-vision-model", "settings.visionModel.title", "Vision Model", "image vision model", ""},
 	{"general", "settings-general-translate-to", "settings.translateTo.title", "Translate To", "translate translation", ""},
 	{"general", "settings-general-startup", "settings.startup.autoStart", "Launch at login", "startup boot autostart login", ""},
@@ -225,46 +167,20 @@ var settingsExtra = []struct {
 	{"general", "settings-general-tray-icon-style", "settings.trayIconStyle.title", "Tray icon style", "tray icon style monochrome silhouette portrait original 托盘 图标 样式 剪影 黑白 トレイ アイコン", "windows"},
 	{"general", "settings-general-confirm-quit", "settings.window.confirmQuit", "Hold ⌘Q or press it twice to quit", "quit cmd q confirm", "darwin"},
 	{"general", "settings-general-windows-shell", "settings.windowsShell.title", "Windows Shell", "shell bash powershell git", "windows"},
-	{"workspace", "settings-workspace-chats-dir", "workspace.chatsDir", "Chat folder", "chat folder outputs files session workspace root path location directory drive disk documents 聊天 产物 位置 目录 路径 文件夹 磁盘 チャット 場所 フォルダ чат папка", ""},
-	{"workspace", "settings-workspace-worktrees-dir", "workspace.worktreesDir", "Worktree folder", "worktree folder path location directory drive disk 工作树 位置 目录 路径 文件夹 磁盘 ワークツリー 場所 フォルダ рабочее дерево папка", ""},
-	{"workspace", "settings-workspace-default-remote", "settings.git.defaultRemote", "Default Git remote", "git default remote origin upstream 默认远程仓库 リモート удалённый репозиторий", ""},
-	{"workspace", "settings-workspace-default-base-branch", "settings.git.defaultBaseBranch", "Default base branch", "git worktree default base branch HEAD 默认基准分支 基础分支 ベースブランチ базовая ветка", ""},
-	{"workspace", "settings-workspace-branch-prefix", "settings.git.branchPrefix", "Branch prefix", "git worktree branch prefix 分支前缀 ブランチ 接頭辞 префикс ветки", ""},
-	{"workspace", "settings-workspace-push-after-commit", "settings.git.pushAfterCommit", "Push after commit", "git auto push after commit 提交后自动推送 コミット 自動プッシュ отправлять после коммита", ""},
-	{"workspace", "settings-workspace-commit-instructions", "settings.git.commitInstructions", "Commit message instructions", "git ai commit message instructions prompt 提交信息 指令 提示词 コミットメッセージ 指示 инструкции коммита", ""},
-	{"general", "settings-general-herdr", "settings.general.use.herdrOnly", "Herdr only", "use alma herdr only hide 隐藏 只用 仅 のみ 隠す", ""},
-	{"general", hiddenFeaturesAnchor, "settings.features.title", "Features to show", "features hide show simplify clean declutter minimal sidebar menu panel bots boards legion gallery 功能 显示 隐藏 精简 简洁 自定义 开关 去掉 機能 表示 非表示 シンプル функции скрыть показать", ""},
-	{"general", "settings-general-herdr-new-workspaces", "settings.general.herdrNewWorkspaces", "New workspaces open in", "herdr core tui workspace backend default 工作区 默认 ワークスペース", ""},
-	{"general", "settings-general-herdr-recaps", "settings.general.herdrRecaps", "Recap an agent chat when you come back to it", "recap summary agent herdr tool model 回顾 摘要 振り返り", ""},
-	{"general", "settings-general-herdr-show-perm-button", "settings.general.herdrShowPermissionButton", "Show Herdr permission mode button", "permission mode shield button hide herdr sidebar toolbar 权限 盾牌 按钮 隐藏 権限 シールド ボタン", ""},
-	{"general", "settings-general-auto-switch-sidebar", "settings.general.autoSwitchSidebar", "Auto-switch sidebar between Alma and Herdr", "auto switch sidebar jump herdr alma legion cross 自动 跳转 切换 侧边栏 军团 工兵 自動切替 サイドバー", ""},
-	{"general", "settings-general-sync-sidebar-host", "settings.general.syncSidebarHost", "Sync computer switch between Alma and Herdr", "sync computer host switch remote herdr alma independent 同步 联动 切换 电脑 主机 远程 独立 コンピュータ 同期", ""},
-	{"general", hdsAgentsAnchor, "settings.general.codingAgents", "Coding agents", "coding agents install installed detect cli claude code codex antigravity agy opencode amp 安装 检测 编程 智能体 インストール", ""},
-	{"general", hdsAccountsAnchor, "settings.general.agentAccounts", "Agent accounts", "account accounts login profile switch multiple claude code codex subscription CLAUDE_CONFIG_DIR CODEX_HOME 账号 账户 多账号 切换 登录 アカウント 切り替え аккаунт", ""},
-	{"general", hdsDefaultAgentAnchor, "settings.general.herdrDefaultAgent", "Default agent for new Herdr chats", "default agent new tab chat herdr claude code codex pi omp terminal 默认 智能体 新建 会话 聊天 デフォルト エージェント", ""},
-	{"general", "settings-general-chat-notifications", "herdr.notify.chat", "Notify when a chat finishes", "chat reply notification notifications desktop alma 对话 回复 完成 通知 提醒 チャット 返信 通知", ""},
-	{"general", "settings-general-herdr-notifications", "herdr.notify.setting", "Notify when an agent asks or finishes", "herdr notification agent notifications", ""},
-	{"general", "settings-general-agent-sleep", "settings.general.agentSleep.title", "Put idle agents to sleep", "idle agent sleep quit exit herdr 空闲 休眠 退出 自动 スリープ 終了", ""},
+	{"general", "settings-general-chat-notifications", "herdr.notify.chat", "Notify when a chat finishes", "chat reply notification notifications desktop manty 對話 對話回覆 通知 提醒 对话 回复 完成 通知 チャット 返信 通知", ""},
 	{"general", "settings-general-keep-awake", "settings.general.keepAwake", "Keep the computer awake while agents work", "keep awake sleep prevent caffeinate power laptop idle", ""},
 	{"general", "settings-general-auto-resume-limit", "settings.general.autoResumeUsageLimit", "Resume after usage limits", "rate limit usage limit 429 snooze auto resume continue 限流 额度 延后 自动恢复 继续 上限 スヌーズ 再開", ""},
 	{"general", "settings-general-notification-sound", "herdr.notify.sound", "Notification sound", "notification sound chime", ""},
-	{"general", "settings-general-mute-lead-children", "herdr.notify.muteLeadChildren", "Mute Lead child threads", "lead child thread mute notifications silence 静音 子线程 通知 子スレッド ミュート 通知", ""},
 	{"general", "settings-general-screen-context", "settings.generalUi.injectScreenContext", "Inject live screen context", "quick chat screen context ocr", "darwin"},
 	{"general", "settings-general-ambient-mode", "settings.generalUi.ambientMode", "Start in ambient (click-through) mode", "quick chat ambient click-through", ""},
 	{"general", "settings-general-title-follows", "settings.toolModel.titleFollows", "Update titles as the conversation moves on", "thread title follows conversation rename auto", ""},
 	{"general", "settings-general-title-instructions", "settings.toolModel.titleInstructions", "Title instructions", "thread title naming prompt", ""},
 	{"general", "settings-general-tool-thinking", "settings.toolModel.thinking", "Tool model thinking", "tool model thinking reasoning effort 工具模型 工具模型思考强度 思考 强度 推理 思考レベル", ""},
-	{"general", "settings-general-plugin-badge", "settings.plugins.sidebarBadge", "Show plugin update badge in the sidebar", "plugin update badge sidebar 插件 更新 プラグイン", ""},
 	{"general", "settings-general-logs", "settings.general.openLogFolder", "Open Log Folder", "logs log folder debug crash 日志 ログ", ""},
-	{"general", "settings-general-editor", "settings.codingAgent.editor", "Open Workspaces In", "editor ide workspace open", ""},
-	{"agents", "settings-agents-subagents", "settings.agents.subagents", "Sub-agents", "subagent sub-agent task tool delegate 子代理 サブエージェント", ""},
 	{"about", "settings-about-update-schedule", "settings.about.schedule.title", "Check for updates", "update updates schedule daily time interval manual 更新 检查 每天 アップデート 毎日", ""},
 	{"about", "settings-about-auto-restart", "settings.about.autoRestart", "Restart automatically after updating", "update restart relaunch automatic 更新 重启 自动 再起動", ""},
 	{"about", "settings-about-auto-download", "settings.about.autoDownload", "Download updates automatically", "update download automatic 更新 下载 ダウンロード", ""},
 	{"general", "settings-general-analytics", "settings.general.analytics.enable", "Enable anonymous analytics", "analytics telemetry privacy", ""},
-	{"chat", "settings-chat-selection-actions", "settings.chat.selectionActions.title", "Ask about selected text", "selection actions selected text", ""},
-	{"chat", "settings-chat-auto-settle", "settings.chat.autoSettle.title", "Mark inactive threads Done", "auto settle inactive done inbox", ""},
-	{"chat", "settings-chat-auto-archive", "settings.chat.autoArchive.title", "Auto-archive inactive chats", "auto archive inactive old idle chats threads", ""},
 	{"network", "settings-network-llm", "settings.network.llmTimeouts", "LLM Timeouts", "timeout stream idle llm tool model background 超时 工具模型 后台 タイムアウト", ""},
 	{"network", "settings-network-remote-routes", "settings.network.remoteRoutes", "Remote computers", "remote computer route lan local network tailscale tailnet vpn easytier zerotier wireguard relay direct 虚拟局域网 远程 路线 中继 リモート", ""},
 	{"ui", "settings-ui-haptics", "settings.ui.haptics", "Trackpad Haptics", "haptics trackpad feedback", "darwin"},
@@ -275,48 +191,13 @@ var settingsExtra = []struct {
 	{"ui", "settings-ui-chat-width", "settings.ui.chatWidth", "Chat Width", "chat width column max narrow wide centre center layout 聊天宽度 居中 收窄 布局", ""},
 	{"ui", "settings-ui-reply-style", "settings.ui.replyStyle", "Reply Style", "reply style classic reading typography font size line height compact 回复排版 经典 阅读 字号 行距 紧凑", ""},
 	{"ui", "settings-ui-strong-color", "settings.ui.strongColor", "Bold Text Color", "bold strong text color colour highlight emphasis 加粗 粗体 文字 颜色 强调", ""},
-	{"ui", "settings-ui-diff-preview", "settings.ui.showEditDiffPreview", "Show Edit Diff Preview", "diff edit preview", ""},
-	{"ui", "settings-ui-confirm-close", "settings.ui.terminalConfirmClose", "Ask before closing a running terminal", "terminal close confirm kill running process", ""},
-	{"ui", "settings-ui-terminal-font-size", "settings.ui.terminalFontSize", "Font Size", "terminal font size", ""},
-	{"ui", "settings-ui-terminal-shell", "settings.ui.terminalShell", "Shell", "terminal shell zsh bash fish powershell pwsh cmd git bash program", ""},
 	{"ui", "settings-ui-large-corners", "settings.ui.largeWindowCorners", "Large Window Corners (26px)", "window corners radius rounded large 26 窗口 圆角 大圆角", "darwin"},
-	{"ui", "settings-ui-project-recent", "settings.ui.projectRecentLimit", "Recent Chats per Project", "recent chats per project sidebar limit count 最近 对话 项目 数量", ""},
-	{"ui", "settings-ui-project-thread-sort", "settings.ui.projectThreadSort", "Project Chat Order", "project chat order sort recent activity manual drag top sidebar 项目 聊天 排序 最近 活动 手动 拖动 置顶 並び替え", ""},
-	{"ui", "settings-ui-show-lead-unread", "settings.ui.showLeadChildrenInUnread", "Show Lead child chats in Unread", "lead child sub chats sessions unread list badge notification 子会话 未读 清单 提醒 リード 子セッション 未読", ""},
-	{"ui", "settings-ui-fold-lead", "settings.ui.foldLeadThreads", "Fold a Lead's Chats Under It", "lead sub chats threads children fold collapse nested sidebar default 子会话 收起 折叠 主会话 サブ 折りたたむ", ""},
-	{"ui", "settings-ui-bot-dm-view", "settings.ui.botDMChatView", "Bot DMs in the Chat View", "bot dm direct message private chat view bubble bubbles classic normal font 机器人 私聊 私信 气泡 普通 聊天 视图 字体 排版 ボット 吹き出し 表示", ""},
-	{"ui", "settings-ui-merge-agents", "settings.ui.sidebarMergeAgents", "Herdr Agents in Alma's Sidebar", "herdr agents merge merged unified combine one sidebar list alma threads together 合并 侧边栏 统一 エージェント 統合 サイドバー", ""},
-	{"ui", "settings-ui-switcher-track", "settings.ui.sidebarSwitcherTrack", "Sidebar Switcher Background", "sidebar switcher toggle capsule pill background track alma herdr 胶囊 背景", ""},
 	{"ui", "settings-ui-reset-layout", "layout.reset", "Reset Layout", "layout reset width panel", ""},
-	{"chat", "settings-chat-collapse-reasoning", "settings.chat.autoCollapseReasoning", "Fold thinking", "reasoning thinking thoughts collapse fold expand default 思考 推理 折叠 收起 展开 默认 思考プロセス 折りたたむ", ""},
-	{"chat", "settings-chat-new-chat-suggestions", "settings.chat.showNewChatSuggestions", "Show suggested prompts on new chats", "suggested prompts new chat suggestions pills empty hero 推荐 提示词 新对话 おすすめ プロンプト", ""},
-	{"chat", "settings-chat-incognito-default", "settings.chat.incognitoByDefault", "Start new chats in incognito", "incognito private memory new chat default 无痕 隐身 默认 シークレット", ""},
-	{"chat", "settings-chat-open-links", "settings.chat.openLinksInApp", "Open links in the built-in browser", "links browser open", ""},
-	{"chat", "settings-chat-agent-follow-up", "settings.chat.agentFollowUpBehavior.title", "Enter while an agent works", "enter agent working follow-up steer queue interrupt stop send 回车 智能体 打断 停下 发送 排队 エージェント 停止 送信", ""},
-	{"chat", "settings-chat-browser-pip", "settings.chat.browserAutoPip", "Show picture-in-picture when the AI uses the browser", "pip picture browser floating 画中画 悬浮 浏览器 ピクチャーインピクチャー", ""},
-	{"chat", "settings-chat-browser-pip-top", "settings.chat.browserPipAboveApps", "Keep picture-in-picture above other apps", "pip picture browser floating always on top other apps 画中画 置顶 悬浮 最前 前面", ""},
-	{"computer-use", "settings-cu-pip", "settings.computerUse.pipTitle", "Picture-in-picture", "pip picture computer use desktop screen floating 画中画 悬浮 操控电脑 桌面 ピクチャーインピクチャー", "darwin"},
-	{"chat", "settings-chat-sound-preset", "settings.chatUi.soundPreset", "Sound Preset", "sound preset synth", ""},
-	{"chat", "settings-chat-sound-volume", "settings.chatUi.volume", "Volume", "sound volume", ""},
-	{"chat", "settings-chat-max-turn-minutes", "settings.chat.maxTurnMinutes", "Turn time limit (minutes)", "run limit turn time minutes duration cap stop 运行限制 时长 上限 分钟", ""},
-	{"chat", "settings-chat-max-turn-cost", "settings.chat.maxTurnCostUsd", "Turn cost limit (USD)", "run limit turn cost usd dollars credits budget cap stop 运行限制 费用 上限 美元 预算", ""},
-	{"chat", "settings-chat-acp-idle-timeout", "settings.chat.acpIdleTimeoutMinutes", "ACP agent idle timeout (minutes)", "acp agent idle timeout reap reclaim session resume prompt cache claude codex 空闲 回收 超时 会话 缓存", ""},
-	{"chat", "settings-chat-alma-card", "settings.chat.sidebarAlmaCard", "Alma card at the top of the sidebar", "alma card sidebar top main conversation hide 侧边栏 卡片 顶部 隐藏 主对话", ""},
-	{"chat", "settings-chat-companion", "settings.chat.companionEnabled", "Companion persona", "companion persona emotion fatigue selfie personality evolution soul plain assistant 拟人 陪伴 情绪 疲劳 自拍 性格 纯助手", ""},
-	{"chat", "settings-chat-acp-max-idle", "settings.chat.acpMaxIdleSessions", "Idle ACP agents kept", "acp agent idle processes cap limit kept warm 空闲 进程 上限 数量", ""},
-	{"chat", "settings-chat-image-offload", "settings.chat.imageOffloadAt", "Images kept in a request", "image images offload screenshots context cache relay limit threshold path 图片 截图 上下文 缓存 卸载 阈值 数量", ""},
-	{"chat", "settings-chat-fallback-models", "settings.chat.fallbackModels.title", "Backup models", "backup model fallback failover priority order switch next limit quota unavailable 备用 模型 优先级 自动切换 顺序 额度 不可用", ""},
-	{"chat", "settings-chat-compact-threshold", "settings.chat.autoCompact.threshold", "Compaction Threshold", "compact threshold context", ""},
-	{"chat", "settings-chat-compact-keep", "settings.chat.autoCompact.keepRecentMessages", "Keep Recent Turns", "compact keep recent turns", ""},
-	{"chat", "settings-chat-compact-model", "settings.chat.autoCompact.summaryModel", "Compaction model", "compact summary model", ""},
-	{"chat", "settings-chat-live-mode", "liveTranslate.mode.title", "Agent replies", "live translation translate bilingual original agent replies 实时翻译 翻译 双语 译文 原文 emphasize highlight fade 突出 强调 变淡", ""},
-	{"chat", "settings-chat-live-lang", "liveTranslate.languages", "Languages", "live translation language source target translate from into auto detect 实时翻译 源语言 目标语言 自动检测 语言", ""},
-	{"chat", "settings-chat-live-model", "liveTranslate.model", "Live translation model", "live translation model 翻译 模型", ""},
 	{"whisper", "settings-whisper-enabled", "settings.whisper.enableWhisper", "Enable Speech Input", "speech voice input microphone whisper", ""},
 	{"whisper", "settings-whisper-language", "settings.whisper.language", "Recognition Language", "speech language whisper", ""},
 	{"whisper", "settings-tts-auto-read", "settings.readAloud.autoReadReplies", "Auto-read chat replies", "read aloud tts speak replies", ""},
 	{"whisper", "settings-tts-read-notifications", "settings.readAloud.readNotifications", "Read notifications aloud", "read aloud tts notifications", ""},
-	{"bots", "settings-bots-roster", "settings.bots.heading", "Personal Bots", "personal bots soul persona dm template 个人 机器人 人格 私聊 模板 ボット боты", ""},
+	{"bots", "settings-bots-roster", "settings.bots.heading", "Personal Bots", "personal bots soul persona dm template pi agent manty 个人 机器人 人格 私聊 模板 助理 ボット боты", ""},
 	{"bots", "settings-bots-rooms", "settings.bots.roomsHeading", "Collaborative Bot Rooms", "bot rooms collaborative group goal board 协作 房间 群聊 目标看板 ルーム комнаты", ""},
 }
 
@@ -356,7 +237,7 @@ func deepAnchor(it paletteDeepItem) string {
 func (a *App) settingsIndex() []settingsHit {
 	var out []settingsHit
 	add := func(h settingsHit, kw ...string) {
-		if !a.swTabShown(h.tab) && !a.swMineTab(h.tab) || !a.swAnchorShown(h.tab, h.anchor) {
+		if !settingsTabInNav(h.tab) || (!a.swTabShown(h.tab) && !a.swMineTab(h.tab)) || !a.swAnchorShown(h.tab, h.anchor) {
 			return
 		}
 		pageName := ""
@@ -370,6 +251,9 @@ func (a *App) settingsIndex() []settingsHit {
 		add(settingsHit{id: "page:" + t.id, title: t.name(), tab: t.id, page: true}, t.id, settingsSearchKeywords[t.id])
 	}
 	for _, it := range paletteDeep {
+		if it.id == "deep:general.codingAgent" {
+			continue
+		}
 		add(settingsHit{id: it.id, title: i18n.T(it.labelKey, it.label), tab: it.tab, anchor: deepAnchor(it)}, it.keywords...)
 	}
 	for _, it := range settingsExtra {

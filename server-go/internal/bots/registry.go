@@ -529,7 +529,7 @@ func (r *Registry) db(ctx context.Context) (*sql.DB, error) {
 // AuthorOf returns the compact author metadata badge for b.
 func (r *Registry) AuthorOf(b *BotProfile) BotAuthorMeta {
 	if b == nil {
-		return BotAuthorMeta{BotID: DefaultBotID, Slug: DefaultBotID, Name: "Alma", Avatar: new(defaultBotAvatar), Color: defaultBotColor}
+		return BotAuthorMeta{BotID: DefaultBotID, Slug: DefaultBotID, Name: "Manty", Avatar: new(defaultBotAvatar), Color: defaultBotColor}
 	}
 	return BotAuthorMeta{
 		BotID:  b.ID,
@@ -572,8 +572,8 @@ func (r *Registry) EnsureDefaultBot(ctx context.Context, mainThreadID string) (*
 			id, slug, name, avatar, color, description, is_default, soul_path,
 			dm_thread_id, proactive, enabled, created_at, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, 1, 1, ?, ?)`,
-		DefaultBotID, DefaultBotID, "Alma", avatar, defaultBotColor,
-		"Your main personal agent — coordinates daily tasks, routines, and collaborates with specialist bots.",
+		DefaultBotID, DefaultBotID, "Manty", avatar, defaultBotColor,
+		"Your personal AI assistant — coordinates daily tasks, schedules, emails, docs, and collaborates with specialist bots.",
 		soulPath, dmVal, now, now,
 	)
 	if err != nil {

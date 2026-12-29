@@ -1,6 +1,6 @@
 {
     "tray": {
-        "showApp": "Показать Alma",
+        "showApp": "Показать Manty",
         "quickChat": "Быстрый чат",
         "activityRecorder": "Запись активности",
         "recording": "запись",
@@ -9,7 +9,7 @@
         "showDigest": "Показать сводку активности",
         "recorderSettings": "Открыть настройки записи…",
         "settings": "Настройки",
-        "quit": "Выйти из Alma"
+        "quit": "Выйти из Manty"
     },
     "personal": {
         "notice": {
@@ -46,7 +46,8 @@
                 "retries": "Повторные попытки не помогли ({{count}})",
                 "unknown": "Не завершилось"
             }
-        }
+        },
+        "name": "Manty"
     },
     "timeClues": {
         "title": "Подсказки времени",
@@ -156,7 +157,7 @@
         "partialCoverage": "Даты бесед покрывают только открытые беседы; более старые непрочитанные пока не проиндексированы."
     },
     "app": {
-        "name": "Alma",
+        "name": "Manty",
         "description": "Элегантный рабочий стол для управления ИИ-провайдерами",
         "updateBadge": {
             "label": "Доступно обновление",
@@ -297,7 +298,7 @@
         "settled": "Отмечено выполненным",
         "unsettled": "Возвращено в «{{status}}»",
         "serverDidNotStart": "Сервер Alma не запустился",
-        "serverStarting": "Запуск сервера Alma…",
+        "serverStarting": "Запуск сервера Manty…",
         "serverNotAnswering": "Сервер Alma не отвечает",
         "continueTurn": "Продолжить",
         "retryTurn": "Повторить",
@@ -1200,7 +1201,10 @@
         "generalGroups": {
             "models": "Модели",
             "behavior": "Поведение",
-            "system": "Система"
+            "system": "Система",
+            "basics": "Язык и основные настройки",
+            "startupNotify": "Запуск и уведомления",
+            "helperModels": "Вспомогательные модели по умолчанию"
         },
         "generalClient": {
             "noRow": "На этом компьютере пока нет сохранённых настроек",
@@ -1332,10 +1336,10 @@
         "about": {
             "copyVersion": "Копировать версию",
             "title": "О программе",
-            "description": "Alma — продуманный десктопный оркестратор для ИИ-провайдеров от <author>yetone</author>.",
+            "description": "Manty — ваш личный ИИ-ассистент для планирования дня, работы с почтой, документами и задачами в сети.",
             "version": "Текущая версия",
             "statusLabel": "Статус обновления",
-            "remoteRestarting": "Alma на том компьютере перезапускается с обновлением.",
+            "remoteRestarting": "Manty на этом компьютере перезапускается для установки обновления.",
             "remoteAsked": "Подтвердите перезапуск на том компьютере.",
             "checkUpdates": "Проверить обновления",
             "checking": "Проверка…",
@@ -1368,10 +1372,12 @@
                 "unsupported": "Автообновление не поддерживается в этой сборке."
             },
             "feedback": "Отправить отзыв",
-            "feedbackDesc": "Помогите улучшить Alma: поделитесь впечатлениями, сообщите об ошибке или предложите функцию.",
+            "feedbackDesc": "Помогите нам улучшить Manty — поделитесь идеями, сообщите об ошибках или предложите новые функции.",
             "discord": "Сообщество Discord",
             "discordDesc": "Присоединяйтесь к нашему серверу Discord, чтобы общаться с другими пользователями, получать помощь и быть в курсе новостей.",
-            "joinDiscord": "Войти в Discord"
+            "joinDiscord": "Войти в Discord",
+            "mantyTitle": "О Manty",
+            "mantyDescription": "Manty — ваш личный ИИ-ассистент для планирования дня, работы с почтой, документами и задачами в сети."
         },
         "memory": {
             "title": "Память",
@@ -4273,10 +4279,10 @@
                 "curio": "Любопытный"
             },
             "channels": "Каналы",
-            "channelsHint": "Чаты здесь продолжают разговор с этим ботом в Alma — один контекст везде.",
+            "channelsHint": "Чаты здесь продолжают разговор с этим ботом в Manty — один контекст везде.",
             "pluginChatsHint": "Чаты плагинов ведут с ботом отдельный разговор.",
             "unbind": "Отвязать",
-            "noChannels": "Чатов пока нет — сначала напишите боту в Telegram, Discord, Feishu или WeChat.",
+            "noChannels": "Чатов пока нет — сначала напишите боту в Telegram или Discord.",
             "bindById": "Добавить по ID чата…",
             "chatIdPlaceholder": "ID чата",
             "bind": "Привязать",
@@ -4322,7 +4328,10 @@
                 "people": "Люди",
                 "noResults": "Ничего не найдено."
             },
-            "piThinking": "Уровень размышлений Pi:"
+            "piThinking": "Уровень размышлений Pi:",
+            "piSetupManagedBadge": "Управляется Manty",
+            "piSetupCliMissing": "Pi CLI (@mariozechner/pi-coding-agent) ещё не установлен. Установить его в локальную папку Manty сейчас? (Изменять PATH или перезапускать приложение не нужно.)",
+            "piSetupAutoNote": "Manty также автоматически установит его при первом сообщении."
         },
         "google": {
             "heading": "Personal Google Services",
@@ -4363,7 +4372,50 @@
             "msgDisconnected": "Disconnected personal Google OAuth.",
             "askAlmaPromptBrowser": "Please help me set up Personal Google Services using Zero-Setup Browser Sign-in mode (free personal @gmail.com account, no Google Cloud Console). Selected services: {{services}}. Check current status (`node scripts/gws.mjs status`), verify my browser login session for those services via `alma iab`, and confirm how to search/read/use them.",
             "askAlmaPromptSelected": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) via OAuth API step by step. Only enable and connect these selected services: {{services}} (do NOT connect unselected services). Remember: for personal @gmail.com accounts, on OAuth Consent Screen choose External (NOT Internal) and add my @gmail.com under Test users. My callback Redirect URI is {{redirectUri}}. Check current status first (`node scripts/gws.mjs status`), help me enable only the needed APIs and import client_secret.json, then start authorization.",
-            "askAlmaPromptChoose": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup."
+            "askAlmaPromptChoose": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup.",
+            "askAlmaBtn": "Попросить Manty настроить",
+            "setupCheckHeading": "Руководство по настройке личных сервисов Google"
+        },
+        "nav": {
+            "assistant": "Ассистент",
+            "aiTools": "ИИ и возможности",
+            "connections": "Подключения",
+            "system": "Система"
+        },
+        "pageDesc": {
+            "general": "Настройте профиль, язык, запуск и уведомления Manty",
+            "ui": "Переключайте светлую, тёмную или системную тему и настраивайте размер текста",
+            "bots": "Управляйте Manty, пользовательскими ассистентами, средой Pi Agent и совместными комнатами",
+            "providers": "Подключайте ИИ-модели с помощью API-ключей или подписок OAuth",
+            "skills": "Включайте или устанавливайте специализированные навыки для Manty",
+            "mcp": "Подключайте внешние инструменты и сервисы через Model Context Protocol",
+            "memory": "Управляйте тем, что Manty запоминает между диалогами",
+            "cron": "Настройте автоматические расписания, регулярные проверки и напоминания",
+            "whisper": "Настройте голосовой ввод и озвучивание ответов",
+            "channels": "Подключите личные сервисы Google, Telegram, Discord и электронную почту",
+            "websearch": "Выберите, как Manty ищет информацию и читает веб-страницы",
+            "data": "Создавайте резервные копии, экспортируйте и управляйте локальными данными ассистента",
+            "network": "Настройте HTTP/SOCKS-прокси и тайм-ауты подключения",
+            "keybindings": "Просматривайте и настраивайте сочетания клавиш",
+            "permissions": "Управляйте системными разрешениями macOS для Manty",
+            "about": "Сведения о версии, обновления и обратная связь для Manty"
+        },
+        "profile": {
+            "section": "Профиль ассистента",
+            "defaultName": "Manty",
+            "loading": "Загрузка профиля ассистента…",
+            "subtitle": "Настройте фото, имя и описание вашего ассистента.",
+            "avatarTooltip": "Нажмите, чтобы выбрать аватар или загрузить фото",
+            "uploadPhoto": "Загрузить фото",
+            "customizeAvatar": "Настроить аватар",
+            "hideAvatarPicker": "Скрыть выбор аватара",
+            "nameLabel": "Имя ассистента",
+            "namePlaceholder": "Manty",
+            "bioLabel": "Краткое описание",
+            "bioPlaceholder": "Личный ассистент для планирования, писем, документов и поиска",
+            "save": "Сохранить профиль",
+            "saving": "Сохранение…",
+            "saved": "Профиль обновлён"
         }
     },
     "main": {
@@ -4381,12 +4433,32 @@
             "enableModels": "Включить модели в настройках"
         },
         "heroTitle": "С чего начнём?",
-        "heroSubtitle": "Идея, недосказанная мысль, вставленный текст — дальше Alma разберётся сама.",
+        "heroSubtitle": "Ваш личный ИИ-ассистент для писем, документов, расписания, задач в сети и планирования дня.",
         "inputPlaceholder": "Напишите что угодно.",
         "send": "Отправить",
         "suggestionsLoading": "Читаем обстановку…",
         "connectToStartIOS": "Подключитесь к своему Mac — или настройте провайдера — чтобы начать общение",
-        "openConnection": "Настроить подключение"
+        "openConnection": "Настроить подключение",
+        "heroGreeting": "Привет, я {{name}}",
+        "customizeAvatarTooltip": "Нажмите, чтобы изменить фото и имя {{name}}",
+        "homePlaceholder": "Спросите {{name}} о чём угодно — письма, документы, расписание или поиск в сети…",
+        "setupBannerTitle": "Подключите ИИ-модель, чтобы запустить {{name}}",
+        "setupBannerDesc": "Добавьте API-ключ ИИ-провайдера, войдите в аккаунт или настройте ассистента Pi по подписке, чтобы начать общение.",
+        "setupBannerEnableDesc": "Включите хотя бы одну модель в настройках или настройте ассистента Pi по подписке.",
+        "setupModelsBtn": "Настроить ИИ-модели",
+        "setupPiBtn": "Настроить ассистента Pi",
+        "starterPlanTitle": "Спланировать мой день",
+        "starterPlanDesc": "Интерактивный список дел и расписание",
+        "starterPlanPrompt": "Помоги мне спланировать день с интерактивным списком задач и расписанием по блокам времени. Сначала спроси меня о главных приоритетах на сегодня.",
+        "starterEmailTitle": "Написать письмо",
+        "starterEmailDesc": "Проверьте и отредактируйте перед отправкой",
+        "starterEmailPrompt": "Помоги мне составить письмо. Сначала спроси, кому оно адресовано и какие ключевые моменты включить, а затем покажи интерактивную карточку подтверждения, чтобы я мог проверить и отредактировать текст перед отправкой.",
+        "starterDriveTitle": "Организовать Диск и документы",
+        "starterDriveDesc": "Поиск файлов, сводки документов и таблиц",
+        "starterDrivePrompt": "Проверь мой Google Диск, найди недавние документы или таблицы и помоги организовать или кратко изложить то, что требует внимания.",
+        "starterWebTitle": "Исследование в сети",
+        "starterWebDesc": "Поиск, сравнение и краткие итоги",
+        "starterWebPrompt": "Найди информацию в сети, сравни варианты и подведи главные итоги по выбранной мной теме. Сначала спроси, что я хочу изучить сегодня."
     },
     "languageSwitcher": {
         "placeholder": "Язык"
@@ -4784,7 +4856,9 @@
             "archiveGroup": "Архивировать группу",
             "ungroupAll": "Расформировать группу",
             "menu": "Параметры группы"
-        }
+        },
+        "switchToDark": "Переключить на тёмную тему",
+        "switchToLight": "Переключить на светлую тему"
     },
     "windowControls": {
         "minimize": "Свернуть",

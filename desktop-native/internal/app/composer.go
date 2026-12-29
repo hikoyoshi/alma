@@ -124,7 +124,7 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
 		placeholder = i18n.T("chat.typing", "Type a message...") // Quick Chat keeps its own
 	}
 	if home {
-		placeholder = i18n.T("main.inputPlaceholder", "Type something. Anything.")
+		placeholder = i18n.T("main.homePlaceholder", "Ask {{name}} anything — emails, docs, schedules, or web research…", "name", a.mantyName())
 	}
 	fa7RetroHeroForm(form, p, home) // fa7_retro.go: after w3Composer
 
@@ -174,13 +174,6 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
 		keyTip = func(s string) string { return s + " (" + kbLabel(submitKey) + ")" }
 	}
 	form.Children(func() {
-		if !home && !a.qwQuickChat() {
-			// Chat.tsx's composerOverlay: snow piling on the card's top edge
-			// (top -14, inset-x -4, 42 tall), drawn only while it snows.
-			ui.Box(c.Key("cmp-snow")).Absolute().Top(-14).Left(-4).Right(-4).Height(42).PassThrough().Children(func() {
-				a.cvSnowAccumulation(c, p, "composer", cvSnowPilingRounded, 12, 1, true)
-			})
-		}
 		if !home {
 			a.n3aReplyBar(c, p, key) // n3a_reply.go: ComposerReplyBar
 		}
@@ -396,7 +389,7 @@ func (a *App) composer(c *ui.Context, p *theme.Palette, home bool) {
 					more = a.cmpMore(c, p, key, home, tools, busy)
 					a.cmpGoalAction(c, p, key, cur, false, more) // held by the server until the turn ends
 				}
-				if tools && !qc && !sideDock {
+				if tools && !qc && !sideDock && !home {
 					a.cmpWorkspace(c, p, key, busy)
 				}
 				if tools && qc {

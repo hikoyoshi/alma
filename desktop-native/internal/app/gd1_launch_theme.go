@@ -37,9 +37,9 @@ func (a *App) Gd1LaunchTheme(settingsJSON string) {
 // The theme.Light and theme.Dark backgrounds.
 const (
 	gd1BgLight = "#ffffff"
-	gd1BgDark  = "#1d1e21"
+	gd1BgDark  = "#111318"
 	// theme.SoftDark's.
-	gd1BgSoftDark = "#222226"
+	gd1BgSoftDark = "#171a22"
 )
 
 // WindowBackground is the main window's background before its view paints:

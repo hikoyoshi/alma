@@ -6,10 +6,10 @@ func TestGd1LaunchTheme(t *testing.T) {
 	for _, tc := range []struct{ js, want, bg string }{
 		{`{"general":{"theme":"dark"}}`, "dark", gd1BgDark},
 		{`{"general":{"theme":"light"}}`, "light", gd1BgLight},
-		{`{"general":{"theme":"system"}}`, "system", "light-dark(#ffffff, #1d1e21)"},
-		{`{"general":{}}`, "system", "light-dark(#ffffff, #1d1e21)"},
-		{``, "system", "light-dark(#ffffff, #1d1e21)"},
-		{`not json`, "system", "light-dark(#ffffff, #1d1e21)"},
+		{`{"general":{"theme":"system"}}`, "system", "light-dark(#ffffff, #111318)"},
+		{`{"general":{}}`, "system", "light-dark(#ffffff, #111318)"},
+		{``, "system", "light-dark(#ffffff, #111318)"},
+		{`not json`, "system", "light-dark(#ffffff, #111318)"},
 	} {
 		a := &App{themeSetting: "system"}
 		a.Gd1LaunchTheme(tc.js)

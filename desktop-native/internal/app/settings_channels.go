@@ -164,8 +164,10 @@ func chUpdate(s *settingsWindow, section, key string, v any) {
 
 func (a *App) settingsChannels(c *ui.Context, p *theme.Palette) {
 	st := pageState[chState](&a.sw, "channels")
-	if st.tab == "" {
-		st.tab = "telegram"
+	switch st.tab {
+	case "google", "telegram", "discord", "email", chPluginTab:
+	default:
+		st.tab = "google"
 	}
 	a.chPluginPoll(c, st)
 	a.w7ChFrame(st) // w7_reentry.go: a switched-to tab mounts afresh
@@ -174,22 +176,14 @@ func (a *App) settingsChannels(c *ui.Context, p *theme.Palette) {
 		a.chShowInList(c, p)
 		sgStack(c.Key("ch-"+st.tab), func() {
 			switch st.tab {
+			case "google":
+				a.chGoogle(c, p, st)
 			case "telegram":
 				a.chTelegram(c, p, st)
 			case "discord":
 				a.chDiscord(c, p, st)
-			case "feishu", "lark":
-				a.chFeishu(c, p, st, st.tab)
-			case "weixin":
-				a.chWeixin(c, p, st)
-			case "dingtalk":
-				a.chDingtalk(c, p, st)
-			case "raft":
-				a.chRaft(c, p, st)
 			case "email":
 				a.chEmail(c, p, st)
-			case "google":
-				a.chGoogle(c, p, st)
 			case chPluginTab:
 				a.chPlugins(c, p, st)
 			}
@@ -198,7 +192,7 @@ func (a *App) settingsChannels(c *ui.Context, p *theme.Palette) {
 }
 
 var chTabs = []chTab{
-	{"telegram", "Telegram"}, {"discord", "Discord"}, {"email", "Email"}, {"google", "Google"},
+	{"google", "Google"}, {"telegram", "Telegram"}, {"discord", "Discord"}, {"email", "Email"},
 }
 
 type chTabBgKey struct{}

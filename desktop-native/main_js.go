@@ -26,7 +26,7 @@ func main() {
 	webfiles.Arrived = a.WebFileArrived
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:           "Alma",
+			Title:           "Manty",
 			BackgroundColor: "light-dark(#ffffff, #282c34)",
 			Content:         ui.View(a.View),
 		})

@@ -163,7 +163,7 @@ func (a *App) cvTitleCenter(c *ui.Context, p *theme.Palette) {
 			return
 		}
 		col.Children(func() {
-			h := ui.Text(c.Key("cv-home-h1"), i18n.T("app.name", "Alma")).FontSize(textSm).LineHeight(lhSm).FontWeight(500).TextColor(p.Foreground)
+			h := ui.Text(c.Key("cv-home-h1"), a.mantyName()).FontSize(textSm).LineHeight(lhSm).FontWeight(500).TextColor(p.Foreground)
 			ui.MarkBlock(h, false) // z6: an <h1>, a capture candidate even while faded out
 			v := h.AnimateWith(cvTitleKey{}, boolf(collapsed), cvTitleDur, twEaseOut)
 			if v < 1 {
@@ -174,7 +174,7 @@ func (a *App) cvTitleCenter(c *ui.Context, p *theme.Palette) {
 	}
 	if a.tbStripOn() {
 		// The title strip (tb_strip.go) has the breadcrumb and the meta at
-		// its ends; only Alma's Chat | Today stays in the middle.
+		// its ends; only Manty's Chat | Today stays in the middle.
 		if a.tdPersonal() {
 			col.Children(func() { a.tdSwitch(c, p) }) // td_today.go
 		}
@@ -190,7 +190,7 @@ func (a *App) cvTitleCenter(c *ui.Context, p *theme.Palette) {
 				if title == "New Chat" {
 					title = i18n.T("chat.newChat", "New Chat")
 				}
-				pers := a.persThread(t.ID) // Alma's own conversation goes by her name, as its card does
+				pers := a.persThread(t.ID) // Manty's own conversation goes by her name, as its card does
 				w := ui.Box(c.Key("cv-collapsed-title")).Width(cvTitleMaxW).Justify(ui.Center)
 				v := w.AnimateWith(cvTitleKey{}, boolf(collapsed), cvTitleDur, twEaseOut)
 				if !collapsed {
@@ -201,7 +201,7 @@ func (a *App) cvTitleCenter(c *ui.Context, p *theme.Palette) {
 					w.Opacity(v).Translate(0, cvTitleSlide*(1-v))
 					w.Children(func() {
 						if pers {
-							ui.Text(c, persName()).FontSize(textSm).LineHeight(lhSm).FontWeight(500).TextColor(p.Foreground).
+							ui.Text(c, a.mantyName()).FontSize(textSm).LineHeight(lhSm).FontWeight(500).TextColor(p.Foreground).
 								MaxLines(1).Ellipsis("…").TextAlign(ui.Center).Grow(1)
 							return
 						}

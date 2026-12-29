@@ -206,16 +206,15 @@ func (a *App) palMoreMenu(c *ui.Context, p *theme.Palette, anchor ui.Element) {
 	}
 }
 
-// pmContent is MoreMenuContent.
+// pmContent is MoreMenuContent: streamlined personal assistant actions.
 func (a *App) pmContent(c *ui.Context, p *theme.Palette, open, retro bool) {
+	_ = retro
 	m := &a.menus
 	done := func() { a.pmClose() }
 	sep := func() { ui.Box(c).Height(1).Margin(pmPad, 0).Background(p.Border) }
 	item := func(icon *ui.SVG, label string) bool {
 		return pmItem(c, p, icon, label).Clicked() && open
 	}
-	a.pmModeSwitch(c, p)
-	sep()
 	// hasLocalWindows: the desktop app always has them.
 	if m.appsLoaded && a.featOn(featPromptApps) {
 		apps := pmEnabledApps(m.apps)
@@ -247,9 +246,7 @@ func (a *App) pmContent(c *ui.Context, p *theme.Palette, open, retro bool) {
 		hook, feat string
 	}{
 		{luImage, "gallery.title", "Gallery", "open-gallery", featGallery},
-		{luMusic, "liveCoding.title", "Live Coding", "open-live-coding", featLiveCoding},
 		{luCamera, "capture.title", "Capture Window", "open-window-capture", featCapture},
-		{luUsers, "team.title", "Team", "open-team", featTeam},
 		{pmCalendarClock, "timeClues.title", "Time clues", "open-time-clues", featTimeClues},
 		{luPaperclip, "references.scratch.title", "References", "open-references", featReferences},
 	} {
@@ -289,14 +286,7 @@ func (a *App) pmContent(c *ui.Context, p *theme.Palette, open, retro bool) {
 		m.cogUntil = now.Add(300 * time.Millisecond)
 		c.After(300 * time.Millisecond)
 		done()
-		a.showSettings("", "")
-	}
-	if retro {
-		sep()
-		if item(pmBomb, i18n.T("minesweeper.title", "Minesweeper")) {
-			done()
-			a.palRun("open-minesweeper", i18n.T("minesweeper.title", "Minesweeper"))
-		}
+		a.showSettings("general", "")
 	}
 	sep()
 	if a.client != nil {
@@ -378,77 +368,20 @@ func pmAppItem(c *ui.Context, p *theme.Palette, app api.PalPromptApp) ui.Element
 	})
 }
 
-// pmModeSwitch is SidebarModeSwitcher: a caption over the Simple /
-// Projects / GTD segmented control (settings.ui.sidebarMode).
-func (a *App) pmModeSwitch(c *ui.Context, p *theme.Palette) {
-	ui.Column(c).Padding(1.625, 3.25, 3.25, 3.25).Children(func() {
-		ui.Text(c, strings.ToUpper(i18n.T("settings.ui.sidebarMode", "Sidebar Mode"))).FontSize(10).LineHeight(1.4).FontWeight(500).
-			LetterSpacing(0.8).TextColor(p.MutedForeground.Alpha(0.7)).Padding(0, 3.25, 3.25, 3.25).MaxLines(1)
-		track := p.Muted.Alpha(0.6)
-		if p.Dark {
-			track = ui.RGBA(255, 255, 255, 0.04)
-		}
-		ui.Row(c).Gap(1.625).Padding(1.625).Radius(radiusMd).Background(track).AlignItems(ui.Center).Children(func() {
-			for _, md := range pmModes {
-				on := a.sidebarMode == md.value || a.sidebarMode == "" && md.value == "simple"
-				label := i18n.T(md.labelKey, md.label)
-				b := ui.ButtonBase(c).Grow(1).Basis(0).MinWidth(0).Padding(3.25, 4.875).Radius(4).Gap(3.25).
-					Justify(ui.Center).AlignItems(ui.Center).Label(label).
-					Tooltip(label + " — " + i18n.T(md.descKey, md.desc))
-				fg := p.MutedForeground
-				switch {
-				case on:
-					ring := p.Foreground.Alpha(0.09) // a hairline: no shadow to lift it
-					if p.Dark {
-						ring = ui.RGBA(255, 255, 255, 0.06)
-					}
-					// bg-background shadow-sm ring-1
-					b.Background(p.Background).Shadow(0, 0, 0, 1, ring).
-						Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.1)).Shadow(0, 1, 2, -1, ui.RGBA(0, 0, 0, 0.1))
-					fg = p.Foreground
-				case b.Hovered():
-					fg = p.Foreground
-				}
-				// transition-all duration-200 ease-out
-				b.Transition(ui.ElementTransition{Duration: 200 * time.Millisecond, Ease: twEaseOut, Colors: true})
-				fg = b.AnimateColor(fgKey{}, fg, ui.Animation{Duration: 200 * time.Millisecond, Ease: twEaseOut})
-				b.Children(func() {
-					ui.Icon(c, md.icon).Size(12, 12).Shrink(0).TextColor(fg)
-					ui.Text(c, label).FontSize(11).LineHeight(1.4).FontWeight(500).TextColor(fg).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
-				})
-				if b.Clicked() && !on {
-					a.setSidebarMode(md.value)
-				}
-			}
-		})
-	})
-}
-
-var pmModes = []struct {
-	value, labelKey, label, descKey, desc string
-	icon                                  *ui.SVG
-}{
-	{"simple", "settings.ui.sidebarSimple", "Simple", "settings.ui.sidebarSimpleDesc", "Clean chronological list", luList},
-	{"project", "settings.ui.sidebarProject", "Projects", "settings.ui.sidebarProjectDesc", "Grouped by workspace", luFolderKanban},
-	{"gtd", "settings.ui.sidebarGtd", "GTD", "settings.ui.sidebarGtdDesc", "Status, labels & favorites", luLayoutGrid},
-}
-
 // pmFeats are the menu's features in its order, as features_shown.go
 // names them.
-var pmFeats = []string{featGallery, featLiveCoding, featCapture, featTeam, featTimeClues, featReferences}
+var pmFeats = []string{featGallery, featCapture, featTimeClues, featReferences}
 
 // pmWidth is the bubble's width: its max-content, between minWidth 200
 // and maxWidth 260. Measured again only when a label can have changed.
 func (a *App) pmWidth(c *ui.Context, retro bool) float32 {
+	_ = retro
 	m := &a.menus
 	apps := pmEnabledApps(m.apps)
 	var key strings.Builder
 	key.WriteString(i18n.Catalog())
 	if m.external {
 		key.WriteString("\x00e")
-	}
-	if retro {
-		key.WriteString("\x00r")
 	}
 	if m.appsLoaded && a.featOn(featPromptApps) {
 		key.WriteString("\x00l")
@@ -471,13 +404,18 @@ func (a *App) pmWidth(c *ui.Context, retro bool) float32 {
 	}
 	item := func(label string) float32 { return 2*pmItemPadX + pmIcon + pmItemGap + text(label, textSm) }
 	inner := float32(0)
-	labels := []string{i18n.T("settings.title", "Settings"), i18n.T("sidebar.showExternalChats", "Show External Chats")}
+	labels := []string{
+		i18n.T("settings.title", "Settings"),
+		i18n.T("sidebar.trash.title", "Recently Deleted"),
+		i18n.T("sidebar.showExternalChats", "Show External Chats"),
+	}
 	if m.external {
 		labels[len(labels)-1] = i18n.T("sidebar.hideExternalChats", "Hide External Chats")
 	}
 	for i, l := range []string{
-		i18n.T("gallery.title", "Gallery"), i18n.T("liveCoding.title", "Live Coding"),
-		i18n.T("capture.title", "Capture Window"), i18n.T("team.title", "Team"), i18n.T("timeClues.title", "Time clues"),
+		i18n.T("gallery.title", "Gallery"),
+		i18n.T("capture.title", "Capture Window"),
+		i18n.T("timeClues.title", "Time clues"),
 		i18n.T("references.scratch.title", "References"),
 	} {
 		if a.featOn(pmFeats[i]) {
@@ -490,19 +428,9 @@ func (a *App) pmWidth(c *ui.Context, retro bool) float32 {
 			labels = append(labels, ap.Name)
 		}
 	}
-	if retro {
-		labels = append(labels, i18n.T("minesweeper.title", "Minesweeper"))
-	}
 	for _, l := range labels {
 		inner = max(inner, item(l))
 	}
-	// Each mode segment takes a third (flex-1): wide enough for the
-	// widest label, so none truncates.
-	seg := float32(0)
-	for _, md := range pmModes {
-		seg = max(seg, 2*4.875+12+3.25+text(i18n.T(md.labelKey, md.label), 11))
-	}
-	inner = max(inner, 3*seg+2*1.625+2*1.625+2*3.25+2)
 	w := min(max(inner+2*pmPad+2, pmMinW), pmMaxW)
 	m.w, m.wKey = w, k
 	return w

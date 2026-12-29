@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -17,7 +18,7 @@ import (
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
-// sbPersonal is Alma's own conversation, the personal agent's main thread
+// sbPersonal is Manty's own conversation, the personal agent's main thread
 // (/api/personal's threadId), pinned as a card above the sidebar's chats,
 // as iOS's personalEntry is: in the Simple, Projects and GTD lists, out
 // of the rows under it.
@@ -61,7 +62,7 @@ func (a *App) persCardShown() bool {
 }
 
 // persCardOff is Settings → Chat's sidebar card switch turned off: no card
-// for Alma.
+// for Manty.
 func (a *App) persCardOff() bool {
 	return !sidebarAlmaCardOn(a.settingAt("chat.sidebarAlmaCard"), a.settingAt("chat.companionEnabled"))
 }
@@ -75,25 +76,63 @@ func sidebarAlmaCardOn(card, companion any) bool {
 	return companion != false
 }
 
-// persName is the personal agent's name: the card's, and the main
-// conversation's wherever a chat is named (title bar, window title,
-// panes, the palette), whatever title its first turn was given.
-func persName() string { return i18n.T("personal.name", "Alma") }
+// defaultMantyAvatar is the default geometric face token rendered when the
+// default bot has not yet loaded from the backend.
+var defaultMantyAvatar = "f:pebble:calm"
 
-// threadName is the name a thread goes by: Alma's for her main
+const defaultMantyColor = "#1f1f23"
+
+// persName is the fallback personal assistant name for callers without an *App.
+func persName() string { return i18n.T("personal.name", "Manty") }
+
+// mantyName returns the customized display name of the default assistant,
+// falling back to "Manty". An untouched legacy "Alma" name in an upgraded
+// SQLite database displays as "Manty" until the user chooses their own name.
+func (a *App) mantyName() string {
+	if a != nil {
+		if b := a.botDefault(); b != nil {
+			if name := strings.TrimSpace(b.Name); name != "" && !strings.EqualFold(name, "Alma") {
+				return name
+			}
+		}
+	}
+	return i18n.T("app.name", "Manty")
+}
+
+// mantyAvatar returns the default assistant's avatar token/photo and color,
+// triggering a lazy bots fetch and uploaded-picture load when needed.
+func (a *App) mantyAvatar() (*string, string) {
+	if a != nil {
+		if !a.bots.loaded && !a.bots.loading && a.client != nil {
+			a.botsRefresh()
+		}
+		if b := a.botDefault(); b != nil {
+			if b.Avatar != nil && strings.TrimSpace(*b.Avatar) != "" {
+				a.botPicNeed(b.Avatar)
+				return b.Avatar, b.Color
+			}
+			if b.Color != "" {
+				return nil, b.Color
+			}
+		}
+	}
+	return nil, ""
+}
+
+// threadName is the name a thread goes by: Manty's for her main
 // conversation, else its title.
 func (a *App) threadName(t *api.Thread) string {
 	if a.persThread(t.ID) {
-		return persName()
+		return a.mantyName()
 	}
 	return sbTitle(t)
 }
 
-// persTitle is title for any thread but Alma's main conversation, which
+// persTitle is title for any thread but Manty's main conversation, which
 // goes by her name.
 func (a *App) persTitle(id, title string) string {
 	if a.persThread(id) {
-		return persName()
+		return a.mantyName()
 	}
 	return title
 }
@@ -231,7 +270,8 @@ func (a *App) sbPersonalCard(c *ui.Context, p *theme.Palette) {
 	}
 	active := !empty && a.current == id
 	menuOpen := a.sb.menu != nil && a.sb.menu.threadID == id
-	name, tip := persName(), persName()
+	name := a.mantyName()
+	tip := name
 	if empty {
 		tip = i18n.T("settings.personal.newMain", "New chat")
 	}
@@ -250,12 +290,17 @@ func (a *App) sbPersonalCard(c *ui.Context, p *theme.Palette) {
 		// The ring is the arc's track while she works.
 		ring = p.Border
 	}
+	av, avCol := a.mantyAvatar()
 	card.Children(func() {
 		// ForceRadius: her ring is round under a square theme too, not a
 		// frame around her picture.
 		rb := ui.Box(c.Key("sbMascotRing")).Shrink(0).Padding(sbMascotRingGap).ForceRadius(size/2+sbMascotRingGap+sbMascotRingWidth).
 			Border(sbMascotRingWidth, ring).Transition(colorFade(rowDuration)).PassThrough().Children(func() {
-			a.sbMascot(c, p, working, card.Hovered(), size)
+			if av != nil && strings.TrimSpace(*av) != "" {
+				botAvatar(c.Key("sbMantyAv"), p, av, avCol, "alma", size, working)
+			} else {
+				a.sbMascot(c, p, working, card.Hovered(), size)
+			}
 		})
 		if working && !still {
 			arc := p.Foreground.Alpha(0.85)

@@ -67,7 +67,7 @@ var (
 	paletteLightCanvas = func() *theme.Palette {
 		q := *paletteLight
 		q.Background = ui.Hex("#ffffff")
-		q.ChatUserBg = ui.Hex("#f1f1f4") // --pill
+		q.ChatUserBg = ui.Hex("#eef2fa")
 		return &q
 	}()
 )

@@ -43,7 +43,7 @@ func TestSoftDarkTheme(t *testing.T) {
 		return c.R == w.R && c.G == w.G && c.B == w.B
 	}
 	for _, step := range []struct{ setting, want string }{
-		{themeSoftDark, "#222226"}, {"dark", "#1a1a1e"}, {themeSoftDark, "#222226"}, {"light", "#ffffff"},
+		{themeSoftDark, "#171a22"}, {"dark", "#111318"}, {themeSoftDark, "#171a22"}, {"light", "#ffffff"},
 	} {
 		a.themeSetting = step.setting
 		if got := bg(); !same(got, step.want) {
@@ -60,7 +60,8 @@ func TestSoftDarkTheme(t *testing.T) {
 	}
 }
 
-// Settings → Theme shows Soft Dark between Light and Dark.
+// Settings → Appearance shows the clean 3-choice Light / Dark / System toggle
+// while preserving compatibility with stored soft-dark preferences.
 func TestSoftDarkThemePicker(t *testing.T) {
 	defer themeSetDarkBase(false)
 	prev := i18n.Language()
@@ -79,12 +80,15 @@ func TestSoftDarkThemePicker(t *testing.T) {
 		tt.Frame()
 	}
 	var xs []float32
-	for _, s := range []string{"Light", "Soft Dark", "Dark"} {
+	for _, s := range []string{"Light", "Dark", "System"} {
 		r, ok := tt.Find(s)
 		if !ok {
 			t.Fatalf("%q not in the theme picker; texts: %q", s, tt.Texts())
 		}
 		xs = append(xs, r.X)
+	}
+	if _, ok := tt.Find("Soft Dark"); ok {
+		t.Fatalf("Soft Dark should be hidden from the simplified 3-choice picker")
 	}
 	for i := 1; i < len(xs); i++ {
 		if xs[i] <= xs[i-1] {

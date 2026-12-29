@@ -152,28 +152,20 @@ Sections, top to bottom, with what each holds:
   more.
 - **Plugins** — installed plugins, marketplace, and **Create with AI** (or use the bundled `plugin-creator` skill in chat to build custom plugins from natural language).
 - **Hooks** — shell commands that run at lifecycle events.
-- **Scheduled Tasks** — prompts Alma runs on a schedule.
-- **Speech** — voice input engine and models.
-- **Text-to-Speech** — the voice Alma reads replies aloud with.
-- **People** — profiles that match one person across Telegram, Discord,
-  Feishu and others.
-- **Web Search** — which search provider the web-search skill uses.
-- **Browser Extension** — add Alma's extension to Chrome, Edge or another
+- **Scheduled Tasks** — prompts Manty runs on a schedule.
+- **Voice** — speech-to-text input (**Speech**) and read-aloud (**Text-to-Speech**) voice output.
+- **People** — profiles that match one person across messaging platforms.
+- **Web Search** — which search provider the web-search skill uses (Google, DeepSeek, or MCP).
+- **Browser Extension** — add the extension to Chrome, Edge or another
   Chromium browser, so a chat can use it signed in as the user is, in a tab
   group of its own that leaves their tabs alone. A chat that needs it shows
   the same guide.
 - **Remote Access** — pair the iPhone/Android app with this computer (scan
-  the QR code). The desktop keeps an outbound connection to a relay, so no
-  port forwarding is needed; device name, a self-hosted relay (with a link to
-  the installation guide and a **Set up with Alma** button backed by the
-  bundled `relay-setup` skill) are set here too.
+  the QR code).
 - **Team** — shared projects and threads with teammates.
-- **User Interface** — font family and size, interface density, Chat Width,
+- **User Interface** — Light / Dark / System theme, font family and size, interface density, Chat Width,
   Reply Style, Sidebar Width.
-- **Color Scheme** — Light / Dark / System, built-in and custom colour themes,
-  and **Create with AI** (or use the bundled `theme-creator` skill in chat to
-  design and apply custom themes from natural language; Cmd/Ctrl+Alt+A tries
-  themes live; Cmd/Ctrl+Alt+Shift+A cycles Light/Dark/System).
+- **Color Scheme** — redirects to **User Interface** (Light / Dark / System).
 - **Network** — proxy (incl. a separate one for the in-app browser),
   request timeout and retries, AI generation timeouts, custom User-Agent.
 - **Keybindings** — every shortcut below can be rebound here.
@@ -181,16 +173,11 @@ Sections, top to bottom, with what each holds:
   variables; write-only, never shown back.
 - **Data** — data storage location, automatic backups, Cloud Sync
   (experimental), Export Data / Import Data, reclaiming database space.
-- **Personal agent** — the agent that acts for you, and what it may do
-  (Allow / Ask first / Never for web, browser, files, sending messages,
-  paying).
-- **Permissions** — the operating system permissions Alma needs
-  (Accessibility, Screen Recording). Tool approval is under General ›
-  Permission Request.
-- **Usage** — tokens and cost (Cmd/Ctrl+U opens it). In Bash,
-  `alma usage --since 1d --by model` (or `--by day`) prints the same numbers;
-  that one command answers "how much did this use", no need to open the
-  database or the app's files.
+- **Personal agent** — the agent that acts for you, and what it may do.
+- **Bots & Rooms** — customize Manty, create specialist assistants, configure Pi Agent runtime, and set up collaborative bot rooms.
+- **Permissions** — the operating system permissions Manty needs on macOS
+  (Accessibility, Screen Recording).
+- **Usage** — tokens and cost (Cmd/Ctrl+U opens it).
 - **About** — version and updates (Check for Updates).
 
 The search field at the top of Settings filters sections by name.

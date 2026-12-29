@@ -9,15 +9,16 @@ import (
 // a screen reader moving between windows then say which chat it is and
 // whether it waits on the user, where every window read "Alma".
 
-// ux22WindowTitle is the title for the open thread, "Alma" for none.
+// ux22WindowTitle is the title for the open thread, Manty's name for none.
 func (a *App) ux22WindowTitle() string {
+	appName := a.mantyName()
 	t := a.threadByID(a.current)
 	if a.current == "" || t == nil {
-		return "Alma"
+		return appName
 	}
-	title := a.threadName(t) // Alma's own conversation is just "Alma"
+	title := a.threadName(t) // Manty's own conversation is just her name
 	if !a.persThread(t.ID) {
-		title += " — Alma"
+		title += " — " + appName
 	}
 	switch {
 	case a.ux22NeedsInput(a.current):

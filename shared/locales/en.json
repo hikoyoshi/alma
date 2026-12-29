@@ -1,6 +1,6 @@
 {
     "tray": {
-        "showApp": "Show Alma",
+        "showApp": "Show Manty",
         "quickChat": "Quick Chat",
         "activityRecorder": "Activity Recorder",
         "recording": "recording",
@@ -9,7 +9,7 @@
         "showDigest": "Show recent activity digest",
         "recorderSettings": "Open recorder settings…",
         "settings": "Settings",
-        "quit": "Quit Alma"
+        "quit": "Quit Manty"
     },
     "personal": {
         "notice": {
@@ -46,7 +46,8 @@
                 "retries": "Still failing after {{count}} retries",
                 "unknown": "Didn't finish"
             }
-        }
+        },
+        "name": "Manty"
     },
     "timeClues": {
         "title": "Time clues",
@@ -156,7 +157,7 @@
         "partialCoverage": "Conversation dates cover opened threads only; older unread threads are not yet indexed."
     },
     "app": {
-        "name": "Alma",
+        "name": "Manty",
         "description": "An elegant desktop for AI provider orchestration",
         "updateBadge": {
             "label": "Update Available",
@@ -297,7 +298,7 @@
         "settled": "Marked as Done",
         "unsettled": "Moved back to {{status}}",
         "serverDidNotStart": "The Alma server didn't start",
-        "serverStarting": "Starting the Alma server…",
+        "serverStarting": "Starting the Manty server…",
         "serverNotAnswering": "The Alma server isn't answering",
         "continueTurn": "Continue",
         "retryTurn": "Retry",
@@ -1194,7 +1195,10 @@
         "generalGroups": {
             "models": "Models",
             "behavior": "Behavior",
-            "system": "System"
+            "system": "System",
+            "basics": "Language & Basics",
+            "startupNotify": "Startup & Notifications",
+            "helperModels": "Default Helper Models"
         },
         "generalClient": {
             "noRow": "No settings are saved on this computer yet",
@@ -1326,10 +1330,10 @@
         "about": {
             "copyVersion": "Copy version",
             "title": "About",
-            "description": "Alma is a polished desktop orchestrator for AI providers, crafted by <author>yetone</author>.",
+            "description": "Manty is your personal AI assistant for daily planning, emails, documents, and web tasks.",
             "version": "Current version",
             "statusLabel": "Update status",
-            "remoteRestarting": "Alma on that computer is restarting into the update.",
+            "remoteRestarting": "Manty on that computer is restarting into the update.",
             "remoteAsked": "Confirm the restart on that computer.",
             "checkUpdates": "Check for updates",
             "checking": "Checking…",
@@ -1362,10 +1366,12 @@
                 "unsupported": "Auto-update not supported on this build."
             },
             "feedback": "Send Feedback",
-            "feedbackDesc": "Help us improve Alma by sharing your thoughts, reporting bugs, or requesting features.",
+            "feedbackDesc": "Help us improve Manty by sharing your thoughts, reporting bugs, or requesting features.",
             "discord": "Discord Community",
             "discordDesc": "Join our Discord server to connect with other users, get help, and stay updated.",
-            "joinDiscord": "Join Discord"
+            "joinDiscord": "Join Discord",
+            "mantyTitle": "About Manty",
+            "mantyDescription": "Manty is your personal AI assistant for daily planning, emails, documents, and web tasks."
         },
         "memory": {
             "title": "Memory",
@@ -4147,10 +4153,10 @@
             "connected": "Connected",
             "notConnected": "Connect your personal @gmail.com services (no enterprise Google Workspace required). Choose a mode and select only the services you want below.",
             "disconnect": "Disconnect OAuth",
-            "askAlmaBtn": "Ask Alma to Set Up",
+            "askAlmaBtn": "Ask Manty to Set Up",
             "askAlmaPromptSelected": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) via OAuth API step by step. Only enable and connect these selected services: {{services}} (do NOT connect unselected services). Remember: for personal @gmail.com accounts, on OAuth Consent Screen choose External (NOT Internal) and add my @gmail.com under Test users. My callback Redirect URI is {{redirectUri}}. Check current status first (`node scripts/gws.mjs status`), help me enable only the needed APIs and import client_secret.json, then start authorization.",
             "askAlmaPromptChoose": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup.",
-            "setupCheckHeading": "Google Workspace Setup Guide",
+            "setupCheckHeading": "Personal Google Services Setup Guide",
             "checkServicesOk": "Selected services: {{services}}",
             "checkServicesMissing": "No Google services selected yet — toggle only the services you want to connect below.",
             "checkCredsOk": "OAuth2 Client credentials configured",
@@ -4286,12 +4292,12 @@
             "piSetupNodeOk": "Node.js / npm ready",
             "piSetupNodeMissing": "Node.js / npm not found — install Node.js 20+ to enable auto-install.",
             "piSetupCliOk": "Pi CLI installed",
-            "piSetupManagedBadge": "Alma managed",
-            "piSetupCliMissing": "Pi CLI (@mariozechner/pi-coding-agent) is not installed yet. Install it into Alma's local directory now? (No PATH change or restart needed.)",
+            "piSetupManagedBadge": "Manty managed",
+            "piSetupCliMissing": "Pi CLI (@mariozechner/pi-coding-agent) is not installed yet. Install it into Manty's local directory now? (No PATH change or restart needed.)",
             "piSetupInstallBtn": "Install Pi CLI Now",
             "piSetupInstalling": "Installing Pi CLI…",
             "piSetupInstallDone": "Pi CLI installed and ready to use.",
-            "piSetupAutoNote": "Alma will also auto-install it automatically on your first message.",
+            "piSetupAutoNote": "Manty will also auto-install it automatically on your first message.",
             "piSetupAuthOk": "Model credentials ready",
             "piSetupAuthMissing": "No model credentials detected yet — add an API key in Settings → Providers (auto-inherited), or run `pi` in your terminal and enter `/login` for subscription OAuth.",
             "dailyBudget": "Daily $:",
@@ -4384,10 +4390,10 @@
                 "curio": "Curious"
             },
             "channels": "Channels",
-            "channelsHint": "Chats here continue this bot's conversation in Alma — one context everywhere.",
+            "channelsHint": "Chats here continue this bot's conversation in Manty — one context everywhere.",
             "pluginChatsHint": "A plugin's chats keep a conversation of their own with it.",
             "unbind": "Unbind",
-            "noChannels": "No chats yet — message the Telegram, Discord, Feishu or WeChat bot first.",
+            "noChannels": "No chats yet — message the Telegram or Discord bot first.",
             "bindById": "Add by chat ID…",
             "chatIdPlaceholder": "Chat ID",
             "bind": "Bind",
@@ -4425,6 +4431,47 @@
                 "noResults": "Nothing found."
             },
             "piThinking": "Pi thinking:"
+        },
+        "nav": {
+            "assistant": "Assistant",
+            "aiTools": "AI & Capabilities",
+            "connections": "Connections",
+            "system": "System"
+        },
+        "pageDesc": {
+            "general": "Customize Manty's profile, language, startup, and notifications",
+            "ui": "Switch between Light, Dark, or System themes and adjust text size",
+            "bots": "Manage Manty, custom assistants, Pi Agent runtime, and collaborative rooms",
+            "providers": "Connect AI models via API keys or OAuth subscriptions",
+            "skills": "Enable or install specialized capabilities for Manty",
+            "mcp": "Connect external tools and services via Model Context Protocol",
+            "memory": "Control what Manty remembers across conversations",
+            "cron": "Set up automated schedules, check-ins, and reminders",
+            "whisper": "Configure speech-to-text input and read-aloud voice output",
+            "channels": "Connect personal Google services, Telegram, Discord, and Email",
+            "websearch": "Choose how Manty searches and reads pages on the web",
+            "data": "Back up, export, or manage your local assistant data",
+            "network": "Configure HTTP/SOCKS proxies and connection timeouts",
+            "keybindings": "View and customize keyboard shortcuts",
+            "permissions": "Manage macOS system permissions for Manty",
+            "about": "Version details, updates, and feedback for Manty"
+        },
+        "profile": {
+            "section": "Assistant Profile",
+            "defaultName": "Manty",
+            "loading": "Loading assistant profile…",
+            "subtitle": "Personalize your assistant's photo, name, and bio.",
+            "avatarTooltip": "Click to customize avatar or upload a photo",
+            "uploadPhoto": "Upload Photo",
+            "customizeAvatar": "Customize Avatar",
+            "hideAvatarPicker": "Hide Avatar Picker",
+            "nameLabel": "Assistant Name",
+            "namePlaceholder": "Manty",
+            "bioLabel": "Short Bio",
+            "bioPlaceholder": "Personal assistant for planning, emails, docs, and research",
+            "save": "Save Profile",
+            "saving": "Saving…",
+            "saved": "Profile updated"
         }
     },
     "main": {
@@ -4442,12 +4489,32 @@
             "enableModels": "Enable models in Settings"
         },
         "heroTitle": "Where shall we begin?",
-        "heroSubtitle": "An idea, a half-thought, a paste — Alma takes it from there.",
+        "heroSubtitle": "Your personal AI assistant for emails, docs, schedules, web tasks, and daily planning.",
         "inputPlaceholder": "Type something. Anything.",
         "send": "Send",
         "suggestionsLoading": "Reading the room…",
         "connectToStartIOS": "Connect to your Mac — or configure a provider — to start chatting",
-        "openConnection": "Set up Connection"
+        "openConnection": "Set up Connection",
+        "heroGreeting": "Hi, I'm {{name}}",
+        "customizeAvatarTooltip": "Click to customize {{name}}'s photo & name",
+        "homePlaceholder": "Ask {{name}} anything — emails, docs, schedules, or web research…",
+        "setupBannerTitle": "Connect an AI model to wake up {{name}}",
+        "setupBannerDesc": "Add an AI provider API key, sign in, or set up a Pi subscription assistant to start chatting.",
+        "setupBannerEnableDesc": "Enable at least one model in Settings, or set up a Pi subscription assistant.",
+        "setupModelsBtn": "Configure AI Models",
+        "setupPiBtn": "Set up Pi Assistant",
+        "starterPlanTitle": "Plan my day",
+        "starterPlanDesc": "Interactive checklist & schedule",
+        "starterPlanPrompt": "Help me plan my day with an interactive checklist and time-blocked schedule. Ask me about my top priorities first.",
+        "starterEmailTitle": "Draft an email",
+        "starterEmailDesc": "Review & edit before sending",
+        "starterEmailPrompt": "Help me draft an email. Ask me who it's for and the key points, then present an interactive confirmation card so I can review and edit before sending.",
+        "starterDriveTitle": "Organize Drive & docs",
+        "starterDriveDesc": "Find files, summarize docs or sheets",
+        "starterDrivePrompt": "Check my Google Drive to find recent documents or spreadsheets and help me organize or summarize what needs attention.",
+        "starterWebTitle": "Research on the web",
+        "starterWebDesc": "Search, compare & summarize",
+        "starterWebPrompt": "Search the web to compare options and summarize key findings on a topic I choose. Ask me what I'd like to research today."
     },
     "languageSwitcher": {
         "placeholder": "Language"
@@ -4843,7 +4910,9 @@
             "archiveGroup": "Archive group",
             "ungroupAll": "Ungroup all",
             "menu": "Group options"
-        }
+        },
+        "switchToDark": "Switch to dark mode",
+        "switchToLight": "Switch to light mode"
     },
     "windowControls": {
         "minimize": "Minimize",

@@ -539,6 +539,10 @@ type bpgThemeSnap struct {
 // variables and the retro theme, if any.
 func (a *App) bpgTheme(p *theme.Palette) bpgThemeSnap {
 	name := a.retroName(p.Dark)
+	destructiveFg := ui.Hex("#ffffff")
+	if p.Dark {
+		destructiveFg = ui.Hex("#0e1117")
+	}
 	vars := [][2]any{
 		{"--background", p.Background}, {"--foreground", p.Foreground},
 		{"--card", p.Card}, {"--card-foreground", p.CardForeground},
@@ -547,7 +551,7 @@ func (a *App) bpgTheme(p *theme.Palette) bpgThemeSnap {
 		{"--secondary", p.Secondary}, {"--secondary-foreground", p.SecondaryFg},
 		{"--muted", p.Muted}, {"--muted-foreground", p.MutedForeground},
 		{"--accent", p.Accent}, {"--accent-foreground", p.AccentForeground},
-		{"--destructive", p.Destructive},
+		{"--destructive", p.Destructive}, {"--destructive-foreground", destructiveFg},
 		{"--border", p.Border}, {"--input", p.Input}, {"--ring", p.Ring},
 	}
 	var b strings.Builder
@@ -555,6 +559,11 @@ func (a *App) bpgTheme(p *theme.Palette) bpgThemeSnap {
 	for _, kv := range vars {
 		fmt.Fprintf(&b, "  %s: %s;\n", kv[0], bpgCSSColor(kv[1].(ui.Color)))
 	}
+	radius := p.Radius
+	if radius <= 0 {
+		radius = 10
+	}
+	fmt.Fprintf(&b, "  --radius: %gpx;\n", radius)
 	if cf, _ := a.uiSSetting("codeFontFamily").(string); strings.TrimSpace(cf) != "" {
 		fmt.Fprintf(&b, "  --font-mono: %s, \"SF Mono\", \"Fira Code\", \"Fira Mono\", monospace;\n", bpgCSSFont(cf))
 	}

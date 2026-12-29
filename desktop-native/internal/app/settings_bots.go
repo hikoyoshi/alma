@@ -653,7 +653,7 @@ func (a *App) botsChannelSection(c *ui.Context, p *theme.Palette, st *botsSettin
 	ui.Column(c.Key("bot-chans-"+bot.ID)).Margin(12, 0, 0, 0).Gap(8).Padding(10, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.Border).Children(func() {
 		ui.Column(c).Gap(2).Children(func() {
 			d6H3(c, p, T("settings.bots.channels", "Channels"))
-			d6Xs(c, p, T("settings.bots.channelsHint", "Chats here continue this bot's conversation in Alma — one context everywhere."))
+			d6Xs(c, p, T("settings.bots.channelsHint", "Chats here continue this bot's conversation in Manty — one context everywhere."))
 			if len(chats)+len(others) > 0 {
 				d6Xs(c, p, T("settings.bots.pluginChatsHint", "A plugin's chats keep a conversation of their own with it."))
 			}
@@ -716,7 +716,7 @@ func (a *App) botsChannelSection(c *ui.Context, p *theme.Palette, st *botsSettin
 				}
 			})
 		} else if len(bot.Channels)+len(chats) == 0 {
-			d6Xs(c, p, T("settings.bots.noChannels", "No chats yet — message the Telegram, Discord, Feishu or WeChat bot first."))
+			d6Xs(c, p, T("settings.bots.noChannels", "No chats yet — message the Telegram or Discord bot first."))
 		}
 		if !st.chanManualOpen {
 			ui.Row(c).Justify(ui.Start).Children(func() {
@@ -1469,14 +1469,14 @@ func (a *App) botsPiOnboardingBox(c *ui.Context, p *theme.Palette, st *botsSetti
 				cliLine += " (" + s.Version + ")"
 			}
 			if s.ManagedInstall {
-				cliLine += " · " + T("settings.bots.piSetupManagedBadge", "Alma managed")
+				cliLine += " · " + T("settings.bots.piSetupManagedBadge", "Manty managed")
 			}
 			ui.Text(c, cliLine).FontSize(textXs).TextColor(chEmerald)
 			if s.BinaryPath != "" {
 				d6Xs(c, p, s.BinaryPath)
 			}
 		} else {
-			ui.Text(c, "! "+T("settings.bots.piSetupCliMissing", "Pi CLI (@mariozechner/pi-coding-agent) is not installed yet. Install it into Alma's local directory now? (No PATH change or restart needed.)")).FontSize(textXs).TextColor(p.Destructive)
+			ui.Text(c, "! "+T("settings.bots.piSetupCliMissing", "Pi CLI (@mariozechner/pi-coding-agent) is not installed yet. Install it into Manty's local directory now? (No PATH change or restart needed.)")).FontSize(textXs).TextColor(p.Destructive)
 			ui.Row(c).AlignItems(ui.Center).Gap(8).Wrap().Children(func() {
 				btnLbl := T("settings.bots.piSetupInstallBtn", "Install Pi CLI Now")
 				if st.piInstalling || s.Installing {
@@ -1485,18 +1485,18 @@ func (a *App) botsPiOnboardingBox(c *ui.Context, p *theme.Palette, st *botsSetti
 				if d6SmButton(c.Key("pi-install-now"), p, btnPrimary, btnLbl, st.piInstalling || s.Installing || !s.NpmInstalled).Clicked() {
 					a.botsInstallPi(st)
 				}
-				d6Xs(c, p, T("settings.bots.piSetupAutoNote", "Alma will also auto-install it automatically on your first message."))
+				d6Xs(c, p, T("settings.bots.piSetupAutoNote", "Manty will also auto-install it automatically on your first message."))
 			})
 		}
 
-		// 3. Model Credentials (OAuth / Alma Providers / Env)
+		// 3. Model Credentials (OAuth / Manty Providers / Env)
 		if s.AuthConfigured {
 			var sources []string
 			if len(s.PiOAuthProviders) > 0 {
 				sources = append(sources, "OAuth: "+strings.Join(s.PiOAuthProviders, ", "))
 			}
 			if len(s.AlmaProviders) > 0 {
-				sources = append(sources, "Alma: "+strings.Join(s.AlmaProviders, ", "))
+				sources = append(sources, "Manty: "+strings.Join(s.AlmaProviders, ", "))
 			}
 			if len(s.EnvProviders) > 0 {
 				sources = append(sources, "Env: "+strings.Join(s.EnvProviders, ", "))

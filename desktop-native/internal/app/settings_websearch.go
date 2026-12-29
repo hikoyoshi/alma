@@ -13,12 +13,11 @@ import (
 	"github.com/yetone/alma/desktop-native/internal/theme"
 )
 
-// WebSearchSettings.tsx: the engine Select (Google / Xiaohongshu), the
-// Google and Xiaohongshu settings cards with Xiaohongshu's cookie
-// export/import/clear, and the WebFetch browser launcher.
+// WebSearchSettings: the search engine Select (Google / DeepSeek / MCP),
+// Google search settings, the WebFetch sign-in browser launcher, and optional
+// search proxy. Legacy "xiaohongshu" config values fall back to "google".
 //
-// The debug windows are gw_web.go's; the cookie buttons are
-// br_cookies.go's (native sessions plus the server's tool cookie jar).
+// The debug windows are gw_web.go's; the cookie helpers are br_cookies.go's.
 
 func init() {
 	settingsPages["websearch"] = (*App).settingsWebSearch

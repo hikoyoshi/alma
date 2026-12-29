@@ -1,6 +1,6 @@
 {
     "tray": {
-        "showApp": "Alma を表示",
+        "showApp": "Manty を表示",
         "quickChat": "クイックチャット",
         "activityRecorder": "アクティビティレコーダー",
         "recording": "記録中",
@@ -9,7 +9,7 @@
         "showDigest": "最近のアクティビティの要約を表示",
         "recorderSettings": "レコーダー設定を開く…",
         "settings": "設定",
-        "quit": "Alma を終了"
+        "quit": "Manty を終了"
     },
     "personal": {
         "notice": {
@@ -46,7 +46,8 @@
                 "retries": "{{count}} 回再試行しても失敗しました",
                 "unknown": "完了できませんでした"
             }
-        }
+        },
+        "name": "Manty"
     },
     "timeClues": {
         "title": "時間の手がかり",
@@ -156,7 +157,7 @@
         "partialCoverage": "会話日時は開いたスレッドのみを対象とします。未読の古いスレッドは未索引です。"
     },
     "app": {
-        "name": "Alma",
+        "name": "Manty",
         "description": "AIプロバイダー管理デスクトップアプリ",
         "updateBadge": {
             "label": "Update Available",
@@ -297,7 +298,7 @@
         "settled": "完了にしました",
         "unsettled": "{{status}} に戻しました",
         "serverDidNotStart": "Alma サーバーを起動できませんでした",
-        "serverStarting": "Alma サーバーを起動中…",
+        "serverStarting": "Manty サーバーを起動中…",
         "serverNotAnswering": "Alma サーバーが応答しません",
         "continueTurn": "続ける",
         "retryTurn": "再試行",
@@ -1299,7 +1300,10 @@
         "generalGroups": {
             "models": "モデル",
             "behavior": "動作",
-            "system": "システム"
+            "system": "システム",
+            "basics": "言語と基本設定",
+            "startupNotify": "起動と通知",
+            "helperModels": "デフォルト補助モデル"
         },
         "generalClient": {
             "noRow": "このパソコンにはまだ保存された設定がありません",
@@ -1426,10 +1430,10 @@
         "about": {
             "copyVersion": "バージョンをコピー",
             "title": "バージョン情報",
-            "description": "Alma は <author>yetone</author> が手掛ける洗練された AI プロバイダー統合デスクトップです。",
+            "description": "Manty は、日々の予定管理、メール、ドキュメント、Web タスクをサポートするパーソナル AI アシスタントです。",
             "version": "現在のバージョン",
             "statusLabel": "アップデートの状態",
-            "remoteRestarting": "あのコンピュータの Alma がアップデートを適用して再起動しています。",
+            "remoteRestarting": "そのコンピューターの Manty はアップデートのため再起動しています。",
             "remoteAsked": "あのコンピュータで再起動を確認してください。",
             "checkUpdates": "アップデートを確認",
             "checking": "確認中…",
@@ -1462,10 +1466,12 @@
                 "unsupported": "このビルドでは自動更新を利用できません。"
             },
             "feedback": "フィードバックを送信",
-            "feedbackDesc": "ご意見、バグ報告、機能リクエストをお寄せいただき、Alma の改善にご協力ください。",
+            "feedbackDesc": "ご意見の共有、不具合の報告、機能のリクエストを通じて Manty の改善にご協力ください。",
             "discord": "Discord コミュニティ",
             "discordDesc": "Discord サーバーに参加して、他のユーザーと交流したり、サポートを受けたり、最新情報を入手しましょう。",
-            "joinDiscord": "Discord に参加"
+            "joinDiscord": "Discord に参加",
+            "mantyTitle": "Manty について",
+            "mantyDescription": "Manty は、日々の予定管理、メール、ドキュメント、Web タスクをサポートするパーソナル AI アシスタントです。"
         },
         "memory": {
             "title": "メモリー",
@@ -4231,10 +4237,10 @@
                 "curio": "興味津々"
             },
             "channels": "チャネル",
-            "channelsHint": "ここにあるチャットは Alma でのこのボットとの会話の続きになります。どこでも同じコンテキストです。",
+            "channelsHint": "ここにあるチャットは Manty でのこのボットとの会話の続きになります。どこでも同じコンテキストです。",
             "pluginChatsHint": "プラグインのチャットでは、このボットとの会話が別に続きます。",
             "unbind": "解除",
-            "noChannels": "まだチャットがありません。先に Telegram、Discord、Feishu、WeChat でボットにメッセージを送ってください。",
+            "noChannels": "まだチャットがありません — 先に Telegram または Discord のボットにメッセージを送ってください。",
             "bindById": "チャット ID で追加…",
             "chatIdPlaceholder": "チャット ID",
             "bind": "紐付け",
@@ -4271,7 +4277,10 @@
                 "people": "人物",
                 "noResults": "見つかりませんでした。"
             },
-            "piThinking": "Pi 思考強度:"
+            "piThinking": "Pi 思考強度:",
+            "piSetupManagedBadge": "Manty 管理",
+            "piSetupCliMissing": "Pi CLI (@mariozechner/pi-coding-agent) はまだインストールされていません。今すぐ Manty のローカルディレクトリにインストールしますか？（PATH の変更や再起動は不要です。）",
+            "piSetupAutoNote": "最初のメッセージ送信時に Manty が自動でインストールすることもできます。"
         },
         "google": {
             "heading": "Personal Google Services",
@@ -4312,7 +4321,50 @@
             "msgDisconnected": "Disconnected personal Google OAuth.",
             "askAlmaPromptBrowser": "Please help me set up Personal Google Services using Zero-Setup Browser Sign-in mode (free personal @gmail.com account, no Google Cloud Console). Selected services: {{services}}. Check current status (`node scripts/gws.mjs status`), verify my browser login session for those services via `alma iab`, and confirm how to search/read/use them.",
             "askAlmaPromptSelected": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) via OAuth API step by step. Only enable and connect these selected services: {{services}} (do NOT connect unselected services). Remember: for personal @gmail.com accounts, on OAuth Consent Screen choose External (NOT Internal) and add my @gmail.com under Test users. My callback Redirect URI is {{redirectUri}}. Check current status first (`node scripts/gws.mjs status`), help me enable only the needed APIs and import client_secret.json, then start authorization.",
-            "askAlmaPromptChoose": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup."
+            "askAlmaPromptChoose": "Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup.",
+            "askAlmaBtn": "Manty に設定を頼む",
+            "setupCheckHeading": "個人 Google サービス設定ガイド"
+        },
+        "nav": {
+            "assistant": "アシスタント",
+            "aiTools": "AI と機能",
+            "connections": "外部連携",
+            "system": "システム"
+        },
+        "pageDesc": {
+            "general": "Manty のプロフィール、言語、起動、通知をカスタマイズ",
+            "ui": "ライト・ダーク・システム外観の切り替えと文字サイズの調整",
+            "bots": "Manty、カスタムアシスタント、Pi Agent ランタイム、コラボルームを管理",
+            "providers": "API キーや OAuth サブスクリプションで AI モデルを接続",
+            "skills": "Manty 向けの専門スキルを有効化またはインストール",
+            "mcp": "Model Context Protocol (MCP) で外部ツールやサービスを接続",
+            "memory": "Manty が会話を超えて記憶する内容を管理",
+            "cron": "自動スケジュール、定期チェックイン、リマインダーを設定",
+            "whisper": "音声入力（文字起こし）と読み上げ音声出力を設定",
+            "channels": "個人の Google サービス、Telegram、Discord、メールを接続",
+            "websearch": "Manty が Web を検索・閲覧する方法を選択",
+            "data": "ローカルのアシスタントデータをバックアップ・エクスポート・管理",
+            "network": "HTTP/SOCKS プロキシと接続タイムアウトを設定",
+            "keybindings": "キーボードショートカットの確認とカスタマイズ",
+            "permissions": "Manty の macOS システム権限を管理",
+            "about": "Manty のバージョン情報、アップデート、フィードバック"
+        },
+        "profile": {
+            "section": "アシスタントのプロフィール",
+            "defaultName": "Manty",
+            "loading": "アシスタントのプロフィールを読み込み中…",
+            "subtitle": "アシスタントの写真・名前・自己紹介を自由にカスタマイズできます。",
+            "avatarTooltip": "クリックしてアバターをカスタマイズまたは写真をアップロード",
+            "uploadPhoto": "写真をアップロード",
+            "customizeAvatar": "アバターをカスタマイズ",
+            "hideAvatarPicker": "アバター選択を閉じる",
+            "nameLabel": "アシスタント名",
+            "namePlaceholder": "Manty",
+            "bioLabel": "ひとこと紹介",
+            "bioPlaceholder": "予定管理、メール、ドキュメント整理、Web 調査を手伝うパーソナルアシスタント",
+            "save": "プロフィールを保存",
+            "saving": "保存中…",
+            "saved": "プロフィールを更新しました"
         }
     },
     "main": {
@@ -4330,12 +4382,32 @@
             "enableModels": "設定でモデルを有効にする"
         },
         "heroTitle": "今日は何から始めますか？",
-        "heroSubtitle": "思いつき、書きかけ、貼り付け — あとはAlmaにお任せください。",
+        "heroSubtitle": "メール、ドキュメント、予定管理、Web タスク、日々の計画を支えるパーソナル AI アシスタント。",
         "inputPlaceholder": "何か入力してみてください…",
         "send": "送信",
         "suggestionsLoading": "最近のアクティビティを読み込み中…",
         "connectToStartIOS": "Mac に接続する — またはプロバイダーを設定する — とチャットを開始できます",
-        "openConnection": "接続を設定"
+        "openConnection": "接続を設定",
+        "heroGreeting": "こんにちは、{{name}} です",
+        "customizeAvatarTooltip": "クリックして {{name}} の写真と名前をカスタマイズ",
+        "homePlaceholder": "{{name}} に何でも聞いてください — メール、ドキュメント、予定、Web調査…",
+        "setupBannerTitle": "AI モデルを接続して {{name}} を起動",
+        "setupBannerDesc": "チャットを始めるには、AI プロバイダーの API キーを追加するか、ログインまたは Pi サブスクリプションアシスタントを設定してください。",
+        "setupBannerEnableDesc": "設定でモデルを 1 つ以上有効にするか、Pi サブスクリプションアシスタントを設定してください。",
+        "setupModelsBtn": "AI モデルを設定",
+        "setupPiBtn": "Pi アシスタントを設定",
+        "starterPlanTitle": "今日の予定を立てる",
+        "starterPlanDesc": "対話式のチェックリストとスケジュール",
+        "starterPlanPrompt": "対話式のチェックリストとタイムブロック形式のスケジュールで今日の予定を立てるのを手伝ってください。まず今日最優先のタスクを聞いてください。",
+        "starterEmailTitle": "メールの下書きを作成",
+        "starterEmailDesc": "送信前に確認・編集できます",
+        "starterEmailPrompt": "メールの下書き作成を手伝ってください。まず宛先と要点を聞き、送信前に確認・編集できる対話式の確認カードを提示してください。",
+        "starterDriveTitle": "ドライブとドキュメントを整理",
+        "starterDriveDesc": "ファイル検索、ドキュメントやスプレッドシートの要約",
+        "starterDrivePrompt": "Google ドライブで最近のドキュメントやスプレッドシートを確認し、対応が必要なポイントを整理・要約するのを手伝ってください。",
+        "starterWebTitle": "Web でリサーチ",
+        "starterWebDesc": "検索・比較・要点の要約",
+        "starterWebPrompt": "選んだトピックについて Web で検索し、選択肢を比較して主な結果を要約してください。まず今日何を調べたいか聞いてください。"
     },
     "languageSwitcher": {
         "placeholder": "言語"
@@ -4731,7 +4803,9 @@
             "archiveGroup": "グループをアーカイブ",
             "ungroupAll": "グループを解除",
             "menu": "グループオプション"
-        }
+        },
+        "switchToDark": "ダークモードに切り替え",
+        "switchToLight": "ライトモードに切り替え"
     },
     "windowControls": {
         "minimize": "最小化",

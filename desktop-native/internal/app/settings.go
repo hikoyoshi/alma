@@ -223,41 +223,41 @@ func (t settingsTab) name() string {
 // settingsSearchKeywords is SETTINGS_SEARCH_KEYWORDS, keyed as the
 // Electron build keys it (by tab id where they agree).
 var settingsSearchKeywords = map[string]string{
-	"general":           "tool model vision coding agent app icon language default notification herdr 通用 工具模型 视觉 语言 图标 通知 智能体",
-	"providers":         "api key base url model openai anthropic gemini copilot provider 供应商 密钥 模型",
+	"general":           "profile photo avatar name manty bio tool model vision language default notification startup tray 通用 個人資料 照片 頭像 名稱 語言 通知 啟動",
+	"providers":         "api key base url model openai anthropic gemini copilot oauth provider 供應商 供应商 密钥 金鑰 模型",
 	"agents":            "agent subagent profile crew 智能体 代理",
-	"channels":          "telegram discord feishu lark dingtalk weixin wechat raft bot channel 频道 飞书 钉钉 微信 external 外部对话 会话列表",
-	"projects":          "project workspace folder 项目 工作区",
+	"channels":          "google gmail drive docs sheets calendar telegram discord email bot channel 頻道 频道 郵件 邮件 外部對話 外部对话",
+	"workspace":         "project workspace folder 项目 工作区",
 	"git":               "git commit message language 提交 信息 语言",
 	"chat":              "auto compact context memory message stream 聊天 压缩 上下文 记忆",
-	"image-generation":  "image generation draw picture 图片 生图 画图",
-	"token-savings":     "token savings cost cache rtk 省钱 成本 缓存",
+	"imageGen":          "image generation draw picture 图片 生图 画图",
+	"rtkSavings":        "token savings cost cache rtk 省钱 成本 缓存",
 	"prompts":           "prompt template 提示词 模板",
-	"memory":            "memory recall embedding 记忆 召回",
-	"activity-recorder": "activity recorder screen tracking 活动 录制 屏幕",
+	"memory":            "memory recall embedding remember 記憶 记忆 召回",
+	"activity":          "activity recorder screen tracking 活动 录制 屏幕",
 	"computer-use":      "computer use automation control 电脑操作 自动化",
 	"appshots":          "appshot screenshot capture 截图 快照",
-	"mcp-servers":       "mcp server tool protocol 服务器 工具",
+	"mcp":               "mcp server tool protocol 伺服器 服务器 工具",
 	"secrets":           "secret token api key credential env 密钥 令牌 凭证 环境变量",
 	"skills":            "skill 技能",
 	"plugins":           "plugin extension install update 插件 扩展 更新",
 	"hooks":             "hook event 钩子 事件",
-	"cron":              "cron schedule automation timer 定时 计划 任务 自动化",
-	"speech":            "speech voice input whisper dictation tts text to speech read aloud voice output 语音 输入 听写 朗读 语音合成",
+	"cron":              "cron schedule reminder routine automation timer 排程 提醒 定時 定时 计划 任务 自動化 自动化",
+	"whisper":           "speech voice input whisper dictation tts text to speech read aloud voice output 語音 语音 輸入 输入 聽寫 听写 朗讀 朗读",
 	"people":            "people contact person 联系人 人物",
-	"web-search":        "web search engine 搜索 网络搜索",
-	"chrome-relay":      "chrome relay edge browser use extension tab 浏览器 插件 扩展 中继 标签页",
-	"remote-access":     "remote access mobile relay phone 远程 手机 移动",
-	"user-interface":    "ui font size density interface appearance 界面 字体 密度 外观",
-	"color-scheme":      "theme color dark light scheme win98 主题 颜色 深色 浅色 配色",
-	"network":           "network proxy http socks 网络 代理",
-	"keybindings":       "keyboard shortcut hotkey binding 快捷键 键位",
-	"data":              "data export import backup database 数据 导出 导入 备份",
+	"websearch":         "web search engine browser fetch 搜尋 搜索 網路搜尋 网络搜索",
+	"chromeRelay":       "chrome relay edge browser use extension tab 浏览器 插件 扩展 中继 标签页",
+	"mobileRelay":       "remote access mobile relay phone 远程 手机 移动",
+	"ui":                "appearance theme dark light system ui font size density interface 外觀 外观 主題 主题 淺色 深色 界面 字體 字体 密度",
+	"themeConfig":       "theme color dark light scheme 主题 颜色 深色 浅色 配色",
+	"network":           "network proxy http socks 網路 网络 代理",
+	"keybindings":       "keyboard shortcut hotkey binding 快速鍵 快捷键 键位",
+	"data":              "data export import backup database 資料 数据 匯出 导出 匯入 导入 備份 备份",
 	"personal":          "personal agent background run routine budget approval dispatch routing 个人 后台 预算 审批 派发 路由",
-	"bots":              "bots rooms multi-bot soul persona group chat goal board 机器人 房间 群聊 协作 目标看板 ボット ルーム グループチャット 目標ボード боты комнаты групповой чат доска целей",
-	"permissions":       "permission tool approval allow 权限 批准",
+	"bots":              "manty assistant bots rooms multi-bot pi agent soul persona group chat 助理 機器人 机器人 房間 房间 群聊 協作 协作",
+	"permissions":       "permission tool approval allow macos privacy 權限 权限 批准",
 	"usage":             "usage statistics tokens cost 用量 统计 花费",
-	"about":             "about version update release 关于 版本 更新",
+	"about":             "about manty version update release 關於 关于 版本 更新",
 }
 
 // settingsMatch is matchesSettingsSearch: every whitespace-separated term
@@ -301,6 +301,9 @@ func (a *App) showSettings(tab, anchor string) {
 		if anchor == "" {
 			anchor = "settings-tts-provider"
 		}
+	}
+	if tab == "themeConfig" { // Theme mode lives on the Appearance (ui) page
+		tab = "ui"
 	}
 	if tab != "" {
 		a.settingsTab = tab
@@ -642,7 +645,7 @@ func (a *App) applySettings(tree map[string]any) {
 
 // Measured from the Electron Settings window (ref light-s-general).
 const (
-	swSidebarW    = 212 // Magpie's side-nav
+	swSidebarW    = 224 // clean Manty settings side-nav
 	swGutter      = 0
 	swNavH        = mgRowH
 	swNavSeam     = 1      // half the gap between nav rows
@@ -803,7 +806,7 @@ func (a *App) settingsNavRow(c *ui.Context, p *theme.Palette, t settingsTab) {
 		sbOnLook(b, p)
 		fg, ic = p.Foreground, p.Foreground
 	case s.glide.row(b, active) || active: // the sliding selection is under it (mg_glide.go)
-		fg, ic = p.Foreground, p.Foreground
+		fg, ic = p.Foreground, p.Primary
 	case b.Hovered():
 		b.Background(sbHoverFill(p))
 		fg, ic = p.Foreground, p.Foreground
@@ -840,6 +843,48 @@ func (a *App) settingsNavRow(c *ui.Context, p *theme.Palette, t settingsTab) {
 	}
 }
 
+// settingsTabDesc returns a concise one-line description for the active
+// settings page header so beginners immediately know what each page controls.
+func settingsTabDesc(id string) string {
+	T := i18n.T
+	switch id {
+	case "general":
+		return T("settings.pageDesc.general", "Customize Manty's profile, language, startup, and notifications")
+	case "ui":
+		return T("settings.pageDesc.ui", "Switch between Light, Dark, or System themes and adjust text size")
+	case "bots":
+		return T("settings.pageDesc.bots", "Manage Manty, custom assistants, Pi Agent runtime, and collaborative rooms")
+	case "providers":
+		return T("settings.pageDesc.providers", "Connect AI models via API keys or OAuth subscriptions")
+	case "skills":
+		return T("settings.pageDesc.skills", "Enable or install specialized capabilities for Manty")
+	case "mcp":
+		return T("settings.pageDesc.mcp", "Connect external tools and services via Model Context Protocol")
+	case "memory":
+		return T("settings.pageDesc.memory", "Control what Manty remembers across conversations")
+	case "cron":
+		return T("settings.pageDesc.cron", "Set up automated schedules, check-ins, and reminders")
+	case "whisper":
+		return T("settings.pageDesc.whisper", "Configure speech-to-text input and read-aloud voice output")
+	case "channels":
+		return T("settings.pageDesc.channels", "Connect personal Google services, Telegram, Discord, and Email")
+	case "websearch":
+		return T("settings.pageDesc.websearch", "Choose how Manty searches and reads pages on the web")
+	case "data":
+		return T("settings.pageDesc.data", "Back up, export, or manage your local assistant data")
+	case "network":
+		return T("settings.pageDesc.network", "Configure HTTP/SOCKS proxies and connection timeouts")
+	case "keybindings":
+		return T("settings.pageDesc.keybindings", "View and customize keyboard shortcuts")
+	case "permissions":
+		return T("settings.pageDesc.permissions", "Manage macOS system permissions for Manty")
+	case "about":
+		return T("settings.pageDesc.about", "Version details, updates, and feedback for Manty")
+	default:
+		return ""
+	}
+}
+
 func (a *App) settingsMain(c *ui.Context, p *theme.Palette) {
 	s := &a.sw
 	var cur settingsTab
@@ -849,18 +894,20 @@ func (a *App) settingsMain(c *ui.Context, p *theme.Palette) {
 		}
 	}
 	ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-		// Header: the section's icon and name. The window's buttons
-		// sit over its right end on Windows and Linux, so it keeps
-		// clear of them and holds nothing there: Restore defaults is the
-		// active nav row's ↺ (Discord: Malpl3naInk, Been).
+		// Header: page title + concise subtitle. The window's buttons sit over
+		// its right end on Windows and Linux, so it keeps clear of them.
 		ui.Row(c).Shrink(0).Padding(sgHeaderPadY, sgPagePadX+max(c.TitleBar().Right, a.swControlsRoom()), sgHeaderPadY, sgPagePadX).
+			BorderWidth(0, 0, 0.5, 0).BorderColor(p.Border.Alpha(0.7)).
 			AlignItems(ui.Center).Justify(ui.SpaceBetween).DragWindow().Hidden(w3On()).Children(func() {
-			// Magpie's .crumb: "Settings / General", the place in --muted,
-			// the slash --faint, the page at 600; no rule under it.
-			ui.Row(c).Gap(mgCrumbGap).AlignItems(ui.Center).Height(swTitleLH).Children(func() {
-				ui.Text(c, i18n.T("settings.title", "Settings")).FontSize(13.5).LineHeight(swTitleLH / 13.5).TextColor(p.MutedForeground).MaxLines(1)
-				ui.Text(c, "/").FontSize(13.5).LineHeight(swTitleLH / 13.5).TextColor(p.Scrollbar).MaxLines(1)
-				ui.Text(c, cur.name()).FontSize(13.5).FontWeight(600).LineHeight(swTitleLH / 13.5).TextColor(p.Foreground).MaxLines(1).Ellipsis("…")
+			ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
+				ui.Row(c).Gap(mgCrumbGap).AlignItems(ui.Center).Height(swTitleLH).Children(func() {
+					ui.Text(c, i18n.T("settings.title", "Settings")).FontSize(13).LineHeight(swTitleLH / 13).TextColor(p.MutedForeground).MaxLines(1)
+					ui.Text(c, "/").FontSize(13).LineHeight(swTitleLH / 13).TextColor(p.Scrollbar).MaxLines(1)
+					ui.Text(c, cur.name()).FontSize(15).FontWeight(600).LineHeight(swTitleLH / 15).TextColor(p.Foreground).MaxLines(1).Ellipsis("…")
+				})
+				if desc := settingsTabDesc(cur.id); desc != "" {
+					ui.Text(c, desc).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground).MaxLines(1).Ellipsis("…")
+				}
 			})
 		})
 		a.w3SettingsStrip(c, p) // w3_settings.go

@@ -67,19 +67,264 @@ func (a *App) uiLanguageValue() string {
 // generalAdvancedAnchors are the rows inside General's Advanced fold; a
 // search jump to one opens the fold.
 var generalAdvancedAnchors = map[string]bool{
-	"settings-general-translate-to":       true,
-	"settings-general-app-icon":           true,
-	"settings-general-windows-shell":      true,
-	"settings-general-start-minimized":    true,
-	"settings-general-hide-dock-icon":     true,
-	"settings-general-hide-tray-icon":     true,
-	"settings-general-tray-icon-style":    true,
-	"settings-general-screen-context":     true,
-	"settings-general-ambient-mode":       true,
-	"settings-general-title-instructions": true,
-	"settings-general-plugin-badge":       true,
-	"settings-general-agent-sleep":        true,
-	"settings-general-logs":               true,
+	"settings-general-start-minimized":       true,
+	"settings-general-hide-dock-icon":        true,
+	"settings-general-dock-icon-with-windows": true,
+	"settings-general-hide-tray-icon":        true,
+	"settings-general-tray-icon-style":       true,
+	"settings-general-windows-shell":         true,
+	"settings-general-screen-context":        true,
+	"settings-general-ambient-mode":          true,
+	"settings-general-title-follows":         true,
+	"settings-general-title-instructions":    true,
+	"settings-general-auto-resume-limit":     true,
+	"settings-general-app-icon":              true,
+	"settings-general-analytics":             true,
+	"settings-general-logs":                  true,
+}
+
+// mantyProfileState holds the editable draft for the Assistant Profile card
+// at the top of Settings → General.
+type mantyProfileState struct {
+	syncedID   string
+	baseName   string
+	baseDesc   string
+	baseAvatar string
+	baseColor  string
+
+	name       string
+	desc       string
+	avatar     string
+	color      string
+	pickerOpen bool
+	picker     botAvatarPickerState
+	saving     bool
+	savedMsg   string
+	errMsg     string
+}
+
+func mantyDisplayDefaultName(raw string) string {
+	n := strings.TrimSpace(raw)
+	if n == "" || strings.EqualFold(n, "Alma") {
+		return "Manty"
+	}
+	return n
+}
+
+func (st *mantyProfileState) dirty() bool {
+	return st.name != st.baseName ||
+		st.desc != st.baseDesc ||
+		st.avatar != st.baseAvatar ||
+		st.color != st.baseColor
+}
+
+func (st *mantyProfileState) syncFrom(bot *api.BotProfile) {
+	name := mantyDisplayDefaultName(bot.Name)
+	avatar := "f:pebble:calm"
+	if bot.Avatar != nil && strings.TrimSpace(*bot.Avatar) != "" {
+		avatar = strings.TrimSpace(*bot.Avatar)
+	}
+	color := strings.TrimSpace(bot.Color)
+	if color == "" {
+		color = botAvatarDefaultColor
+	}
+	desc := bot.Description
+	if st.syncedID == bot.ID {
+		// Re-sync automatically if the bot changed elsewhere and the user has
+		// no unsaved local edits in this card.
+		if !st.dirty() && (name != st.baseName || desc != st.baseDesc || avatar != st.baseAvatar || color != st.baseColor) {
+			st.baseName, st.baseDesc, st.baseAvatar, st.baseColor = name, desc, avatar, color
+			st.name, st.desc, st.avatar, st.color = name, desc, avatar, color
+			st.picker.syncedFor = ""
+		}
+		return
+	}
+	st.syncedID = bot.ID
+	st.baseName, st.baseDesc, st.baseAvatar, st.baseColor = name, desc, avatar, color
+	st.name, st.desc, st.avatar, st.color = name, desc, avatar, color
+	st.picker.syncedFor = ""
+}
+
+// mantyProfileCard is the editable Assistant Profile card at the top of
+// Settings → General so users can change Manty's photo, avatar, name, and bio
+// at any time.
+func (a *App) mantyProfileCard(c *ui.Context, p *theme.Palette) {
+	T := i18n.T
+	st := pageState[mantyProfileState](&a.sw, "manty-profile")
+	if !a.bots.loaded && !a.bots.loading && a.client != nil {
+		a.botsRefresh()
+	}
+	bot := a.botDefault()
+	sgSection(c.Key("profile-sec"), p, T("settings.profile.section", "Assistant Profile"), func() {
+		a2Card("settings-general-profile", c.Key("manty-profile"), p, func() {
+			if bot == nil {
+				ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(sgRowGapX).Children(func() {
+					ui.Row(c).AlignItems(ui.Center).Gap(sgStep12).Grow(1).MinWidth(0).Children(func() {
+						defAv := "f:pebble:calm"
+						botAvatar(c.Key("mp-placeholder-av"), p, &defAv, botAvatarDefaultColor, "manty", 48, false)
+						ui.Column(c).Gap(sgTextY).Grow(1).MinWidth(0).Children(func() {
+							sH3(c, p, T("settings.profile.defaultName", "Manty"), 0)
+							msg := T("settings.profile.loading", "Loading assistant profile…")
+							if a.bots.loaded {
+								msg = T("settings.profile.subtitle", "Personalize your assistant's photo, name, and bio.")
+							}
+							sDesc(c, p, msg, 0)
+						})
+					})
+					if a.bots.loaded && a.client != nil {
+						if sButton(c.Key("mp-reload"), p, btnOutlineSm, T("common.retry", "Retry"), a.bots.loading).Shrink(0).Clicked() {
+							a.botsRefresh()
+						}
+					}
+				})
+				return
+			}
+
+			a.botPicNeed(bot.Avatar)
+			st.syncFrom(bot)
+
+			av := st.avatar
+			a.botPicNeed(&av)
+			displayName := strings.TrimSpace(st.name)
+			if displayName == "" {
+				displayName = T("settings.profile.defaultName", "Manty")
+			}
+
+			// Top identity preview + quick Upload Photo / Customize Avatar controls
+			ui.Row(c).AlignItems(ui.Center).Gap(sgStep16).Wrap().Children(func() {
+				avBtn := ui.ButtonBase(c.Key("mp-av-btn")).Size(64, 64).Shrink(0).Radius(16).
+					AlignItems(ui.Center).Justify(ui.Center).
+					Background(p.Muted.Alpha(0.45)).
+					Label(T("settings.profile.customizeAvatar", "Customize Avatar")).
+					Tooltip(T("settings.profile.avatarTooltip", "Click to customize avatar or upload a photo"))
+				if st.pickerOpen {
+					avBtn.Border(1.5, p.Primary)
+				} else if avBtn.Hovered() {
+					avBtn.Border(1.5, p.Primary.Alpha(0.6))
+				} else {
+					avBtn.Border(1, p.Border)
+				}
+				avBtn.Transition(colorFade(hoverDuration))
+				if avBtn.Clicked() {
+					st.pickerOpen = !st.pickerOpen
+				}
+				avBtn.Children(func() {
+					botAvatar(c.Key("mp-av"), p, &av, st.color, bot.Slug, 52, false)
+				})
+
+				ui.Column(c).Grow(1).MinWidth(200).Gap(sgStep6).Children(func() {
+					ui.Column(c).Gap(sgTextY).Children(func() {
+						sH3(c, p, displayName, 0)
+						sDesc(c, p, T("settings.profile.subtitle", "Personalize your assistant's photo, name, and bio."), 0)
+					})
+					ui.Row(c).Gap(sgInlineX).Wrap().AlignItems(ui.Center).Children(func() {
+						if sButton(c.Key("mp-upload"), p, btnOutlineSm, T("settings.profile.uploadPhoto", "Upload Photo"), st.saving).Clicked() {
+							a.botPicPick(func(id string) {
+								face := botAvatarToken(st.picker.lastShape, st.picker.lastExpr)
+								st.picker.picture = id
+								st.picker.picMode = true
+								st.picker.emojiMode = false
+								st.avatar = face + ":" + id
+								st.savedMsg, st.errMsg = "", ""
+							})
+						}
+						pickLbl := T("settings.profile.customizeAvatar", "Customize Avatar")
+						if st.pickerOpen {
+							pickLbl = T("settings.profile.hideAvatarPicker", "Hide Avatar Picker")
+						}
+						if sButton(c.Key("mp-toggle-picker"), p, btnGhost, pickLbl, false).Clicked() {
+							st.pickerOpen = !st.pickerOpen
+						}
+					})
+				})
+			})
+
+			// Expandable avatar studio (shapes, expressions, emoji, picture, colors)
+			if st.pickerOpen {
+				botAvatarPicker(c, p, "mp-picker-"+bot.ID, a.botPicPick, &st.picker, &st.avatar, &st.color, bot.Slug)
+			}
+
+			// Name + Short Bio inputs
+			ui.Row(c).Gap(sgStep12).Wrap().AlignItems(ui.End).Children(func() {
+				ui.Column(c).Width(220).MinWidth(180).Gap(sgStep4).Children(func() {
+					sLabel(c, p, T("settings.profile.nameLabel", "Assistant Name"))
+					nameIn := g3ShellInput(c.Key("mp-name"), p, &st.name, T("settings.profile.namePlaceholder", "Manty"))
+					if nameIn.Changed() {
+						st.savedMsg, st.errMsg = "", ""
+					}
+					if nameIn.Submitted() && !st.saving && strings.TrimSpace(st.name) != "" {
+						a.mantyProfileSave(st, bot.ID)
+					}
+				})
+				ui.Column(c).Grow(1).MinWidth(220).Gap(sgStep4).Children(func() {
+					sLabel(c, p, T("settings.profile.bioLabel", "Short Bio"))
+					descIn := g3ShellInput(c.Key("mp-desc"), p, &st.desc, T("settings.profile.bioPlaceholder", "Personal assistant for planning, emails, docs, and research"))
+					if descIn.Changed() {
+						st.savedMsg, st.errMsg = "", ""
+					}
+					if descIn.Submitted() && !st.saving && strings.TrimSpace(st.name) != "" {
+						a.mantyProfileSave(st, bot.ID)
+					}
+				})
+			})
+
+			// Footer status + Save button
+			ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(sgStep12).Children(func() {
+				ui.Box(c).Grow(1).MinWidth(0).Children(func() {
+					switch {
+					case st.errMsg != "":
+						ui.Text(c, st.errMsg).FontSize(textXs).LineHeight(lhXs).TextColor(p.Destructive)
+					case st.savedMsg != "":
+						ui.Text(c, st.savedMsg).FontSize(textXs).LineHeight(lhXs).TextColor(p.Primary)
+					}
+				})
+				saveLbl := T("settings.profile.save", "Save Profile")
+				if st.saving {
+					saveLbl = T("settings.profile.saving", "Saving…")
+				}
+				canSave := !st.saving && strings.TrimSpace(st.name) != "" && st.dirty()
+				if sButton(c.Key("mp-save"), p, btnPrimary, saveLbl, !canSave).Shrink(0).Clicked() && canSave {
+					a.mantyProfileSave(st, bot.ID)
+				}
+			})
+		})
+	})
+}
+
+func (a *App) mantyProfileSave(st *mantyProfileState, botID string) {
+	if a.client == nil || st.saving {
+		return
+	}
+	name := strings.TrimSpace(st.name)
+	if name == "" {
+		return
+	}
+	avatar := strings.TrimSpace(st.avatar)
+	color := strings.TrimSpace(st.color)
+	desc := strings.TrimSpace(st.desc)
+	patch := map[string]any{
+		"name":        name,
+		"avatar":      avatar,
+		"color":       color,
+		"description": desc,
+	}
+	st.saving, st.errMsg, st.savedMsg = true, "", ""
+	go func() {
+		b, err := a.client.UpdateBot(a.ctx, botID, patch)
+		a.update(func() {
+			st.saving = false
+			if err != nil {
+				st.errMsg = err.Error()
+				return
+			}
+			a.botPut(b)
+			st.baseName, st.baseDesc, st.baseAvatar, st.baseColor = name, desc, avatar, color
+			st.name, st.desc, st.avatar, st.color = name, desc, avatar, color
+			st.savedMsg = i18n.T("settings.profile.saved", "Profile updated")
+			a.botsChanged()
+			a.invalidateAll()
+		})
+	}()
 }
 
 func (a *App) settingsGeneral(c *ui.Context, p *theme.Palette) {
@@ -92,11 +337,63 @@ func (a *App) settingsGeneral(c *ui.Context, p *theme.Palette) {
 	mac := runtime.GOOS == "darwin"
 	T := i18n.T
 	sgStack(c, func() {
-		sGroup(c.Key("models"), p, T("settings.generalGroups.models", "Models"), func() {
+		// 1. Assistant Profile (Photo, Avatar, Name & Short Bio)
+		a.mantyProfileCard(c, p)
+
+		// 2. Language & Basics
+		sGroup(c.Key("basics"), p, T("settings.generalGroups.basics", "Language & Basics"), func() {
+			a.generalLanguageRow(c, p)
+			opts := append([]selOpt{{"auto", T("settings.translateTo.auto", "Auto")}}, translateTargets...)
+			a2Mark(c, p, "settings-general-translate-to", sRowOf(c.Key("translate-to"), p, sRowSpec{
+				title: T("settings.translateTo.title", "Translate To"), reset: s.resetFor("general.translateTo"),
+				control: func() {
+					if v, ok := s.rowSelect(c, p, "translate-to", s.str("general.translateTo"), opts); ok {
+						s.set("general.translateTo", v)
+					}
+				}}))
+			s.toggleRow(c, p, "settings-general-permissions", "security.autoApproveToolRequests",
+				T("settings.general.permissionRequest.autoApprove", "Auto-approve all tool requests"),
+				T("settings.generalShort.autoApprove", "Tools run without asking"), false)
+			if !s.on("security.autoApproveToolRequests") {
+				s.toggleRow(c, p, "settings-general-high-risk-only", "security.askOnlyForHighRiskCommands",
+					T("settings.general.permissionRequest.highRiskOnly", "Ask only for high-risk commands"),
+					T("settings.generalShort.highRiskOnly", "Commands the tool model rates low or medium risk run without asking"), false)
+			}
+			a.generalConfirmRows(c, p, false)
+			s.toggleRow(c, p, "settings-general-quick-chat", "general.quickChatHideOnBlur",
+				T("settings.quickChat.hideOnBlur", "Hide quick chat on blur"), "", false)
+		})
+
+		// 3. Startup & Notifications
+		sGroup(c.Key("startup-notify"), p, T("settings.generalGroups.startupNotify", "Startup & Notifications"), func() {
+			s.toggleRow(c, p, "settings-general-startup", "general.autoStart",
+				T("settings.startup.autoStart", "Launch at login"), "", false)
+			a.settingsDaemonRow(c, p) // settings_daemon.go: persistent launchd/systemd background daemon
+			s.toggleRow(c, p, "settings-general-window", minimizeToTrayPath,
+				T("settings.window.minimizeToTray", "Minimize to tray"), "", false)
+			s.toggleRow(c, p, "settings-general-close-to-tray", "general.closeToTray",
+				T("settings.window.closeToTray", "Close to tray"), "", false)
+			s.toggleRow(c, p, "settings-general-chat-notifications", "general.chatNotifications",
+				T("herdr.notify.chat", "Notify when a chat finishes"), "", false)
+			s.toggleRow(c, p, "settings-general-notification-sound", "general.notificationSound",
+				T("herdr.notify.sound", "Notification sound"), "", false)
+			if hdnGOOS == "darwin" {
+				s.toggleRow(c, p, "settings-general-system-notifications", "general.systemNotifications",
+					T("herdr.notify.system", "Use macOS notifications"), "", false)
+			}
+			if !(hdnGOOS == "darwin" && s.on("general.systemNotifications")) {
+				s.toggleRow(c, p, "settings-general-notifications-stay", "general.notificationsStay",
+					T("herdr.notify.stay", "Keep notifications on screen"), "", false)
+			}
+			s.toggleRow(c, p, "settings-general-keep-awake", "general.keepAwakeWhileAgentsWork",
+				T("settings.general.keepAwake", "Keep the computer awake while agents work"), "", false)
+		})
+
+		// 4. Default Helper Models
+		sGroup(c.Key("models"), p, T("settings.generalGroups.helperModels", "Default Helper Models"), func() {
 			a2Mark(c, p, "settings-general-tool-model", sRowOf(c.Key("tool-model"), p, sRowSpec{
 				title: T("settings.toolModel.title", "Tool Model"),
 				desc:  T("settings.generalShort.toolModel", "For titles, memory and other background tasks"),
-				link:  "https://alma.now/docs/settings/general#tool-model",
 				reset: a.modelReset(toolModelPath),
 				below: func() {
 					a.modelSelector(c, p, &s.toolPick, false)
@@ -117,93 +414,10 @@ func (a *App) settingsGeneral(c *ui.Context, p *theme.Palette) {
 				spec.below = func() { a.modelSelector(c, p, &s.visionPick, true) }
 			}
 			a2Mark(c, p, "settings-general-vision-model", sRowOf(c.Key("vision-model"), p, spec))
-			a.generalCodingAgent(c, p)
 		})
 
-		sGroup(c.Key("behavior"), p, T("settings.generalGroups.behavior", "Behavior"), func() {
-			s.toggleRow(c, p, "settings-general-permissions", "security.autoApproveToolRequests",
-				T("settings.general.permissionRequest.autoApprove", "Auto-approve all tool requests"),
-				T("settings.generalShort.autoApprove", "Tools run without asking"), false)
-			if !s.on("security.autoApproveToolRequests") {
-				s.toggleRow(c, p, "settings-general-high-risk-only", "security.askOnlyForHighRiskCommands",
-					T("settings.general.permissionRequest.highRiskOnly", "Ask only for high-risk commands"),
-					T("settings.generalShort.highRiskOnly", "Commands the tool model rates low or medium risk run without asking"), false)
-			}
-			a.hdsModeRow(c, p) // hds_off.go: Alma and Herdr, Alma only, Herdr only
-			a.featuresRow(c, p) // features_shown.go: which optional features show (X: @Ecc1esia_)
-			if s.on("general.herdrEnabled") {
-				a.hdsAgentsSetting(c, p) // hds_agents_setting.go: installed, or Install (X: @heyiwei5)
-				a.hdsAccountsSetting(c, p) // hds_accounts.go: further logins of Claude Code and Codex (X: @denia37x)
-				a.hdsDefaultAgentRow(c, p) // hds_default_agent.go: default agent for new Herdr chats (X: @DesperateGuts)
-				a.hdsNewWorkspacesRow(c, p) // hds_new_ws_backend.go: new workspaces in Herdr Core or the herdr TUI (Discord: xy)
-				s.toggleRow(c, p, "settings-general-herdr-skip-perms", "general.herdrSkipPermissions",
-					T("settings.general.herdrSkipPermissions", "Start coding agents without permission prompts"), "", false)
-				// hds_perm.go: show/hide inline permission shield buttons in Herdr sidebar & chat composer (Discord: Ian).
-				s.toggleRow(c, p, "settings-general-herdr-show-perm-button", "general.herdrShowPermissionButton",
-					T("settings.general.herdrShowPermissionButton", "Show Herdr permission mode button"),
-					T("settings.generalShort.herdrShowPermissionButton", "Show the permission shield button in the Herdr sidebar and chat toolbar (right-click menu stays available)"), false)
-				// electron/herdr/recap.ts: the tool model's few lines when you come back to an idle agent chat (Discord: Ian).
-				s.toggleRow(c, p, "settings-general-herdr-recaps", "general.herdrRecaps",
-					T("settings.general.herdrRecaps", "Recap an agent chat when you come back to it"), "", false)
-				if s.get("general.almaEnabled") != false {
-					s.toggleRow(c, p, "settings-general-auto-switch-sidebar", hdsAutoSwitchPath,
-						T("settings.general.autoSwitchSidebar", "Auto-switch sidebar between Alma and Herdr"),
-						T("settings.generalShort.autoSwitchSidebar", "When off, opening an Alma session from Herdr (or a Herdr session from Alma) keeps the current sidebar in place"), false)
-					s.toggleRow(c, p, "settings-general-sync-sidebar-host", rcSyncHostPath,
-						T("settings.general.syncSidebarHost", "Sync computer switch between Alma and Herdr"),
-						T("settings.generalShort.syncSidebarHost", "When off, Alma and Herdr each keep their own selected computer independently"), false)
-				}
-			}
-			// electron/herdr/send-skill.ts: alma-send-file and alma-swarm in the agents' skills folders; off takes Alma's copies away.
-			// settings_agent_skills.go: one check per skill under it (Discord: royce).
-			s.agentSkillsRow(c, p, mac && !a.rcRemote())
-			s.d1HerdrNotifyRows(c, p) // d1_herdr_notify.go
-			s.toggleRow(c, p, "settings-general-keep-awake", "general.keepAwakeWhileAgentsWork",
-				T("settings.general.keepAwake", "Keep the computer awake while agents work"), "", false) // ux22_awake.go
-			s.toggleRow(c, p, "settings-general-auto-resume-limit", "general.autoResumeUsageLimit",
-				T("settings.general.autoResumeUsageLimit", "Resume after usage limits"),
-				T("settings.generalShort.autoResumeUsageLimit", "Automatically snooze rate-limited chats and send Continue when the limit resets"), false)
-			s.toggleRow(c, p, "settings-general-quick-chat", "general.quickChatHideOnBlur",
-				T("settings.quickChat.hideOnBlur", "Hide quick chat on blur"), "", false)
-			a.generalConfirmRows(c, p, s.on("general.herdrEnabled"))
-		})
-
-		sGroup(c.Key("system"), p, T("settings.generalGroups.system", "System"), func() {
-			a.generalLanguageRow(c, p)
-			s.toggleRow(c, p, "settings-general-startup", "general.autoStart",
-				T("settings.startup.autoStart", "Launch at login"), "", false)
-			a.settingsDaemonRow(c, p) // settings_daemon.go: persistent launchd/systemd background daemon
-			s.toggleRow(c, p, "settings-general-window", minimizeToTrayPath,
-				T("settings.window.minimizeToTray", "Minimize to tray"), "", false)
-			s.toggleRow(c, p, "settings-general-close-to-tray", "general.closeToTray",
-				T("settings.window.closeToTray", "Close to tray"), "", false)
-			s.toggleRow(c, p, "settings-general-analytics", "general.analyticsEnabled",
-				T("settings.general.analytics.enable", "Enable anonymous analytics"), "", false)
-		})
-
+		// 5. Advanced (seldom-changed system & behavior tweaks)
 		sAdvanced(c, p, "general", generalAdvancedAnchors, func() {
-			opts := append([]selOpt{{"auto", T("settings.translateTo.auto", "Auto")}}, translateTargets...)
-			a2Mark(c, p, "settings-general-translate-to", sRowOf(c.Key("translate-to"), p, sRowSpec{
-				title: T("settings.translateTo.title", "Translate To"), reset: s.resetFor("general.translateTo"),
-				control: func() {
-					if v, ok := s.rowSelect(c, p, "translate-to", s.str("general.translateTo"), opts); ok {
-						s.set("general.translateTo", v)
-					}
-				}}))
-			a.generalAppIconRow(c, p)
-			if runtime.GOOS == "windows" { // the Bash tool's shell
-				shells := []selOpt{
-					{"auto", T("settings.windowsShell.auto", "Auto")},
-					{"gitbash", T("settings.windowsShell.gitbash", "Git Bash")},
-					{"powershell", T("settings.windowsShell.powershell", "PowerShell")},
-				}
-				a2Mark(c, p, "settings-general-windows-shell", sRow(c.Key("windows-shell"), p, T("settings.windowsShell.title", "Shell"),
-					T("settings.generalShort.windowsShell", "The shell the Bash tool runs commands in"), func() {
-						if v, ok := s.rowSelect(c, p, "windows-shell", s.str("general.windowsShell"), shells); ok {
-							s.set("general.windowsShell", v)
-						}
-					}))
-			}
 			s.toggleRow(c, p, "settings-general-start-minimized", "general.startMinimized",
 				T("settings.startup.startMinimized", "Start minimized"), "", false)
 			hideTray := s.on("general.hideTrayIcon")
@@ -238,27 +452,34 @@ func (a *App) settingsGeneral(c *ui.Context, p *theme.Palette) {
 							}
 						}
 					}}))
+				shells := []selOpt{
+					{"auto", T("settings.windowsShell.auto", "Auto")},
+					{"gitbash", T("settings.windowsShell.gitbash", "Git Bash")},
+					{"powershell", T("settings.windowsShell.powershell", "PowerShell")},
+				}
+				a2Mark(c, p, "settings-general-windows-shell", sRow(c.Key("windows-shell"), p, T("settings.windowsShell.title", "Shell"),
+					T("settings.generalShort.windowsShell", "The shell the Bash tool runs commands in"), func() {
+						if v, ok := s.rowSelect(c, p, "windows-shell", s.str("general.windowsShell"), shells); ok {
+							s.set("general.windowsShell", v)
+						}
+					}))
 			}
 			quick := T("settings.quickChat.title", "Quick Chat")
-			if mac { // the focused-window probe and capture are macOS-only
+			if mac {
 				s.toggleRow(c, p, "settings-general-screen-context", "general.quickChatInjectScreenContext",
 					T("settings.generalUi.injectScreenContext", "Inject live screen context"), quick, false)
 			}
 			s.toggleRow(c, p, "settings-general-ambient-mode", "general.quickChatClickThroughDefault",
 				T("settings.generalUi.ambientMode", "Start in ambient (click-through) mode"), quick, false)
-			// The tool model renames a thread it named as the topic moves on
-			// (followThreadTitle in electron/server.ts; Discord: 南京最清纯).
 			s.toggleRow(c, p, "settings-general-title-follows", "chat.titleFollowsConversation",
 				T("settings.toolModel.titleFollows", "Update titles as the conversation moves on"), "", false)
 			a.ux25TitleInstructions(c, p) // ux25_titleprompt.go
-			a.hslRow(c, p)                // hds_sleep_setting.go
-			badge := T("settings.plugins.sidebarBadge", "Show plugin update badge in the sidebar")
-			a2Mark(c, p, "settings-general-plugin-badge", sRow(c.Key("plugin-badge"), p, badge, "", func() {
-				if on := sbPluginBadgeOn(); sSwitch(c, p, badge, on) {
-					artPrefSet(sbPluginBadgePref, !on)
-					a.invalidateAll()
-				}
-			}))
+			s.toggleRow(c, p, "settings-general-auto-resume-limit", "general.autoResumeUsageLimit",
+				T("settings.general.autoResumeUsageLimit", "Resume after usage limits"),
+				T("settings.generalShort.autoResumeUsageLimit", "Automatically snooze rate-limited chats and send Continue when the limit resets"), false)
+			a.generalAppIconRow(c, p)
+			s.toggleRow(c, p, "settings-general-analytics", "general.analyticsEnabled",
+				T("settings.general.analytics.enable", "Enable anonymous analytics"), "", false)
 			a.generalLogsRow(c, p)
 		})
 	})
@@ -331,65 +552,6 @@ func (a *App) generalLogsRow(c *ui.Context, p *theme.Palette) {
 	a2Mark(c, p, "settings-general-logs", sRow(c.Key("logs"), p, logs, "", func() {
 		if sButton(c.Key("open-logs"), p, btnOutlineSm, T("settings.general.openLogFolder", "Open Log Folder"), false).Shrink(0).Clicked() {
 			fa6OpenLogs() // fa6_logs.go
-		}
-	}))
-}
-
-// generalCodingAgent is the Coding Agent rows: the default agent (with the
-// chosen option's one-line description), the ACP providers and where
-// workspaces open.
-func (a *App) generalCodingAgent(c *ui.Context, p *theme.Palette) {
-	s := &a.sw
-	T := i18n.T
-	var acp []api.Provider
-	for _, pr := range s.providers {
-		if pr.Type == "acp" {
-			acp = append(acp, pr)
-		}
-	}
-	opts := []selOpt{
-		{"__auto__", T("settings.codingAgent.auto", "Auto")},
-		{"__claude_code__", T("settings.codingAgent.claudeCode", "Claude Code")},
-		{"__builtin__", T("settings.codingAgent.builtin", "Built-in")},
-	}
-	for _, pr := range acp {
-		opts = append(opts, selOpt{pr.ID, pr.Name})
-	}
-	cur := s.str("chat.coderAgentProviderId")
-	known := false
-	for _, o := range opts {
-		known = known || o.value == cur
-	}
-	if !known {
-		cur = "__auto__"
-	}
-	descKey := map[string]string{"__auto__": "autoDesc", "__claude_code__": "claudeCodeDesc", "__builtin__": "builtinDesc"}[cur]
-	if descKey == "" {
-		descKey = "acpProviderDesc"
-	}
-	a2Mark(c, p, "settings-general-coding-agent", sRow(c.Key("coding-agent"), p, T("settings.codingAgent.title", "Coding Agent"),
-		T("settings.codingAgent."+descKey, ""), func() {
-			if v, ok := s.rowSelect(c, p, "coding-agent", cur, opts); ok {
-				s.set("chat.coderAgentProviderId", v)
-			}
-		}))
-	msg := T("settings.codingAgent.noAcpProviders", "No ACP providers configured yet.")
-	if len(acp) > 0 {
-		names := make([]string, len(acp))
-		for i, pr := range acp {
-			names[i] = pr.Name
-		}
-		msg = strings.Join(names, ", ")
-	}
-	sRow(c.Key("acp"), p, T("settings.codingAgent.acpProviderGroup", "ACP Providers"), msg, func() {
-		if sButton(c.Key("manage"), p, btnOutlineSm, T("settings.codingAgent.manageProviders", "Manage Providers"), false).Clicked() {
-			s.tab, a.settingsTab = "providers", "providers"
-		}
-	})
-	a2Mark(c, p, "settings-general-editor", sRow(c.Key("editor"), p, T("settings.codingAgent.editor", "Open Workspaces In"), "", func() { // ux17_editor.go
-		cur, _ := a.edFavorite()
-		if v, ok := s.rowSelect(c, p, "editor", cur, edOptions()); ok {
-			artPrefSet(edPref, v)
 		}
 	}))
 }

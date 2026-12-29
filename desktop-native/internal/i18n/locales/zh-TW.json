@@ -1,6 +1,6 @@
 {
     "tray": {
-        "showApp": "顯示 Alma",
+        "showApp": "顯示 Manty",
         "quickChat": "快速對話",
         "activityRecorder": "活動記錄器",
         "recording": "記錄中",
@@ -9,7 +9,7 @@
         "showDigest": "檢視最近活動摘要",
         "recorderSettings": "開啟活動記錄器設定…",
         "settings": "設定",
-        "quit": "退出 Alma"
+        "quit": "結束 Manty"
     },
     "personal": {
         "notice": {
@@ -46,7 +46,8 @@
                 "retries": "連續 {{count}} 次重試失敗",
                 "unknown": "沒能完成"
             }
-        }
+        },
+        "name": "Manty"
     },
     "timeClues": {
         "title": "時間線索",
@@ -156,7 +157,7 @@
         "partialCoverage": "對話時間僅覆蓋已開啟的 Thread，舊的未讀 Thread 尚未建立索引。"
     },
     "app": {
-        "name": "Alma",
+        "name": "Manty",
         "description": "優雅的 AI 供應商編排桌面應用程式",
         "updateBadge": {
             "label": "有可用更新",
@@ -295,7 +296,7 @@
         "settled": "已標記為完成",
         "unsettled": "已移回{{status}}",
         "serverDidNotStart": "Alma 服務沒能啟動",
-        "serverStarting": "正在啟動 Alma 服務…",
+        "serverStarting": "正在啟動 Manty 伺服器…",
         "serverNotAnswering": "Alma 服務沒有回應",
         "continueTurn": "繼續",
         "retryTurn": "重試",
@@ -1185,7 +1186,10 @@
         "generalGroups": {
             "models": "模型",
             "behavior": "行為",
-            "system": "系統"
+            "system": "系統",
+            "basics": "語言與基本設定",
+            "startupNotify": "啟動與通知",
+            "helperModels": "預設輔助模型"
         },
         "generalClient": {
             "noRow": "這台電腦上還沒有儲存過設定",
@@ -1317,10 +1321,10 @@
         "about": {
             "copyVersion": "複製版本號",
             "title": "關於",
-            "description": "Alma 是 <author>yetone</author> 打造的優雅 AI 供應商編排桌面版。",
+            "description": "Manty 是你的個人 AI 助理，協助你處理每日規劃、郵件、文件與網路任務。",
             "version": "目前版本",
             "statusLabel": "更新狀態",
-            "remoteRestarting": "那台電腦上的 Alma 正在重啟並安裝更新。",
+            "remoteRestarting": "那台電腦上的 Manty 正在重啟並安裝更新。",
             "remoteAsked": "請在那台電腦上確認重啟。",
             "checkUpdates": "檢查更新",
             "checking": "正在檢查…",
@@ -1353,10 +1357,12 @@
                 "unsupported": "目前建置不支援自動更新。"
             },
             "feedback": "傳送回饋",
-            "feedbackDesc": "分享你的想法、報告問題或提出功能建議，幫助我們改進 Alma。",
+            "feedbackDesc": "分享你的想法、回報問題或提出功能建議，幫助我們改進 Manty。",
             "discord": "Discord 社群",
             "discordDesc": "加入我們的 Discord 伺服器，與其他使用者交流、取得幫助並瞭解最新動態。",
-            "joinDiscord": "加入 Discord"
+            "joinDiscord": "加入 Discord",
+            "mantyTitle": "關於 Manty",
+            "mantyDescription": "Manty 是你的個人 AI 助理，協助你處理每日規劃、郵件、文件與網路任務。"
         },
         "memory": {
             "title": "記憶",
@@ -4086,10 +4092,10 @@
             "connected": "已連線",
             "notConnected": "連結你的免費個人 @gmail.com 服務（不需企業版 Google Workspace）。請先選擇連線模式，並僅勾選想開放的服務。",
             "disconnect": "中斷 OAuth 連線",
-            "askAlmaBtn": "讓 Alma 幫我設定",
+            "askAlmaBtn": "請 Manty 協助設定",
             "askAlmaPromptSelected": "請使用 google-workspace 技能一步步幫我連結我的「免費個人 @gmail.com 帳號」（不是企業版 Workspace）的 OAuth API。只需啟用並連結我勾選的這些服務：{{services}}（請勿連結未勾選的服務）。請注意個人 @gmail.com 帳號在 OAuth 同意畫面要選「外部（External）」而非內部，並把我的 @gmail.com 加進「測試使用者（Test users）」。我的回呼 Redirect URI 是 {{redirectUri}}。請先檢查目前狀態（`node scripts/gws.mjs status`），協助我只啟用需要的 API 並匯入 client_secret.json 後完成授權。",
             "askAlmaPromptChoose": "請使用 google-workspace 技能一步步幫我連結我的「免費個人 @gmail.com 帳號」（不是企業版 Workspace）。請先詢問我想連結哪幾個服務（Gmail、Google Drive、Google Docs、Google Sheets、Google Calendar，不要一次全部連結），並確認我要用「免設定瀏覽器登入」還是「個人帳號 OAuth API（External + 測試使用者，Redirect URI：{{redirectUri}}）」，透過 `node scripts/gws.mjs services` 儲存選擇後引導我完成設定。",
-            "setupCheckHeading": "Google Workspace 安裝與設定導引",
+            "setupCheckHeading": "個人 Google 服務設定指南",
             "checkServicesOk": "已選擇服務：{{services}}",
             "checkServicesMissing": "尚未選擇任何 Google 服務 — 請先在下方開關選擇想連結的項目。",
             "checkCredsOk": "OAuth2 用戶端憑證已設定",
@@ -4223,12 +4229,12 @@
             "piSetupNodeOk": "Node.js / npm 已就緒",
             "piSetupNodeMissing": "找不到 Node.js / npm — 請先安裝 Node.js 20+ 才能啟用自動安裝。",
             "piSetupCliOk": "Pi CLI 已安裝",
-            "piSetupManagedBadge": "Alma 託管安裝",
-            "piSetupCliMissing": "尚未安裝 Pi CLI（@mariozechner/pi-coding-agent）。是否立即自動安裝到 Alma 本地目錄？（免設定 PATH、免重啟即可使用）",
+            "piSetupManagedBadge": "由 Manty 管理",
+            "piSetupCliMissing": "尚未安裝 Pi CLI (@mariozechner/pi-coding-agent)。要立即安裝到 Manty 的本機目錄嗎？（不需修改 PATH 或重新啟動。）",
             "piSetupInstallBtn": "一鍵安裝 Pi CLI",
             "piSetupInstalling": "正在安裝 Pi CLI…",
             "piSetupInstallDone": "Pi CLI 已安裝完成，可立即使用。",
-            "piSetupAutoNote": "若略過此步驟，首次發送訊息給 Pi 機器人時也會自動安裝。",
+            "piSetupAutoNote": "Manty 也會在你送出第一則訊息時自動安裝。",
             "piSetupAuthOk": "模型驗證已就緒",
             "piSetupAuthMissing": "尚未偵測到模型憑證 — 可在「設定 → 模型供應商」設定 API Key（會自動繼承），或在終端機執行 `pi` 並輸入 `/login` 完成訂閱 OAuth 登入。",
             "dailyBudget": "每日預算 ($)：",
@@ -4316,10 +4322,10 @@
                 "curio": "好奇"
             },
             "channels": "頻道",
-            "channelsHint": "這些工作階段裡的訊息接著 Alma 裡和它的主對話，換頻道也是同一段上下文。",
+            "channelsHint": "這裡綁定的對話會延續此助理在 Manty 中的對話脈絡，跨平台保持同一上下文。",
             "pluginChatsHint": "外掛頻道的工作階段單獨成一段對話，不接它的主對話。",
             "unbind": "解除綁定",
-            "noChannels": "還沒有工作階段——先在 Telegram、Discord、飛書或微信裡給機器人發則訊息。",
+            "noChannels": "尚無對話 — 請先傳送訊息給 Telegram 或 Discord 機器人。",
             "bindById": "按工作階段 ID 新增…",
             "chatIdPlaceholder": "工作階段 ID",
             "bind": "綁定",
@@ -4357,6 +4363,47 @@
                 "noResults": "沒有找到。"
             },
             "piThinking": "Pi 思考強度："
+        },
+        "nav": {
+            "assistant": "個人助理",
+            "aiTools": "AI 與能力",
+            "connections": "外部連線",
+            "system": "系統"
+        },
+        "pageDesc": {
+            "general": "自訂 Manty 的頭像、名稱、語言、啟動與通知設定",
+            "ui": "切換淺色、深色或跟隨系統外觀，並調整文字大小",
+            "bots": "管理 Manty、自訂助理、Pi Agent 執行環境與協作房間",
+            "providers": "透過 API 金鑰或 OAuth 訂閱連接 AI 模型",
+            "skills": "啟用或安裝 Manty 的專屬技能",
+            "mcp": "透過 MCP 協定連接外部工具與服務",
+            "memory": "管理 Manty 跨對話保留的長期記憶",
+            "cron": "設定自動化排程、定期回報與提醒事項",
+            "whisper": "設定語音輸入辨識與語音朗讀輸出",
+            "channels": "連接個人 Google 服務、Telegram、Discord 與電子郵件",
+            "websearch": "設定 Manty 搜尋網路與瀏覽網頁的方式",
+            "data": "備份、匯出或管理本機助理資料",
+            "network": "設定 HTTP/SOCKS 代理與連線逾時",
+            "keybindings": "檢視並自訂鍵盤快速鍵",
+            "permissions": "管理 Manty 的 macOS 系統權限",
+            "about": "檢視 Manty 版本資訊、更新與回饋"
+        },
+        "profile": {
+            "section": "助理個人資料",
+            "defaultName": "Manty",
+            "loading": "正在載入助理資料…",
+            "subtitle": "隨時自訂助理的照片、名稱與簡介，儲存後立即生效。",
+            "avatarTooltip": "點擊自訂頭像或上傳照片",
+            "uploadPhoto": "上傳照片",
+            "customizeAvatar": "自訂頭像",
+            "hideAvatarPicker": "收起頭像選擇器",
+            "nameLabel": "助理名稱",
+            "namePlaceholder": "Manty",
+            "bioLabel": "簡短介紹",
+            "bioPlaceholder": "協助日常規劃、電子郵件、文件整理與網路研究的個人助理",
+            "save": "儲存資料",
+            "saving": "儲存中…",
+            "saved": "已更新助理資料"
         }
     },
     "main": {
@@ -4368,15 +4415,36 @@
             "connect": "連線",
             "moreProviders": "更多供應商",
             "failed": "連線失敗：{{error}}",
-            "noModels": "這個供應商沒有可用的模型。"
+            "noModels": "這個供應商沒有可用的模型。",
+            "noEnabledTitle": "尚未啟用任何模型"
         },
         "heroTitle": "今天聊點什麼？",
-        "heroSubtitle": "一個想法、半句話、一段貼上的文字——剩下交給 Alma。",
+        "heroSubtitle": "你的個人 AI 助理，幫你處理郵件、文件、行程、網頁任務與每日規劃。",
         "inputPlaceholder": "隨便說點什麼…",
         "send": "傳送",
         "suggestionsLoading": "正在讀取你的近期活動…",
         "connectToStartIOS": "連線你的 Mac——或設定一個 AI 供應商——即可開始聊天",
-        "openConnection": "設定連線"
+        "openConnection": "設定連線",
+        "heroGreeting": "嗨，我是 {{name}}",
+        "customizeAvatarTooltip": "點擊自訂 {{name}} 的照片與名稱",
+        "homePlaceholder": "有什麼我可以幫忙的？寫信、整理文件、排程或查資料都可以問 {{name}}…",
+        "setupBannerTitle": "連接 AI 模型以啟用 {{name}}",
+        "setupBannerDesc": "新增 AI 服務金鑰、登入帳號，或設定 Pi 訂閱助理即可開始對話。",
+        "setupBannerEnableDesc": "請在設定中啟用至少一個模型，或設定 Pi 訂閱助理。",
+        "setupModelsBtn": "設定 AI 模型",
+        "setupPiBtn": "設定 Pi 助理",
+        "starterPlanTitle": "規劃今日行程",
+        "starterPlanDesc": "互動式待辦清單與時間表",
+        "starterPlanPrompt": "幫我規劃今天的行程，產出互動式待辦清單與時間表。請先問我今天最重要的優先事項。",
+        "starterEmailTitle": "撰寫電子郵件",
+        "starterEmailDesc": "寄出前可預覽與修改",
+        "starterEmailPrompt": "幫我草擬一封電子郵件。請先詢問收件人與重點，接著提供互動式確認卡片讓我預覽編輯後再寄出。",
+        "starterDriveTitle": "整理雲端硬碟與文件",
+        "starterDriveDesc": "搜尋檔案、摘要文件或試算表",
+        "starterDrivePrompt": "幫我查看 Google 雲端硬碟中最近的文件或試算表，並整理摘要需要處理的重點。",
+        "starterWebTitle": "網路搜尋與整理",
+        "starterWebDesc": "搜尋資料、比較選項與重點摘要",
+        "starterWebPrompt": "幫我在網路上搜尋資料、比較選項並整理重點摘要。請先問我今天想研究什麼主題。"
     },
     "languageSwitcher": {
         "placeholder": "語言"
@@ -4767,7 +4835,9 @@
             "archiveGroup": "封存分組",
             "ungroupAll": "解散分組",
             "menu": "分組選項"
-        }
+        },
+        "switchToDark": "切換至深色模式",
+        "switchToLight": "切換至淺色模式"
     },
     "windowControls": {
         "minimize": "最小化",

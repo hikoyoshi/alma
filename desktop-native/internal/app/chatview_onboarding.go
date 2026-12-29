@@ -1,7 +1,6 @@
 package app
 
 import (
-	"testing"
 	"time"
 
 	"github.com/egoist/mygo/audio"
@@ -12,8 +11,8 @@ import (
 )
 
 // OnboardingOverlay.tsx, and App.tsx's first-launch gate and Space×7
-// replay: the cinematic intro, an audio check, then a slowed looping video
-// under "Alma", the subtitle and Start Now fading in over many seconds.
+// replay: disabled on first launch for Manty so new users land directly on
+// the ready-to-use Welcome Home screen without fetching remote media.
 
 // The intro is short: Electron's took ~25s before Start Now even began to
 // appear (title at 10s, a 15s button fade) and could only be hurried by
@@ -35,21 +34,19 @@ const (
 )
 
 const (
-	cvOnbVideoURL = "https://assets.alma.now/videos/2842fbceda5c00dcc84c4c956649cbeb.mp4"
-	cvOnbAudioURL = "https://assets.alma.now/audios/onboarding-music-192k.m4a" // AAC, 5 MB; the lossless file older versions fetch is 36 MB
-	cvBrandTitle  = "Alma"
-	cvBrandSub    = "Your AI, beautifully unified."
+	cvOnbVideoURL = ""
+	cvOnbAudioURL = ""
+	cvBrandTitle  = "Manty"
+	cvBrandSub    = "Your personal AI assistant."
 	cvLaunchedKey = "alma.hasLaunchedBefore"
 )
 
-// cvOnboardingAuto is whether the first-launch gate may show the
-// cinematic: tests seed onboarding.dismissed, and must not have it cover
-// another file's shots if they don't. cvOnbMedia is whether it fetches
-// and plays the video and music: not where nothing can play them, nor in
-// tests (the shots compare the chrome alone).
+// cvOnboardingAuto is disabled for Manty so first-time users skip the
+// upstream cinematic overlay and go straight to the Welcome Home screen.
+// cvOnbMedia is also disabled so remote assets.alma.now media is never fetched.
 var (
-	cvOnboardingAuto = func() bool { return !testing.Testing() }
-	cvOnbMedia       = func() bool { return cvMediaPlays && !testing.Testing() }
+	cvOnboardingAuto = func() bool { return false }
+	cvOnbMedia       = func() bool { return false }
 )
 
 // cvOnboarding is the overlay's state.

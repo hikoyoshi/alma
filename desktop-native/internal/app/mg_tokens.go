@@ -33,9 +33,9 @@ func popAlpha(p *theme.Palette) float32 {
 // lineSoft is --line-2: the rule between rows in a list.
 func lineSoft(p *theme.Palette) ui.Color {
 	if p.Dark {
-		return ui.Hex("#2c2c32")
+		return ui.Hex("#222733")
 	}
-	return ui.Hex("#ececf0")
+	return ui.Hex("#eaedf4")
 }
 
 // sbOnLook is Magpie's open page in the sidebar: --card on the sidebar's
@@ -77,7 +77,7 @@ func sbRowWeight(active bool) int {
 // views of a switch), darker than --muted.
 func mgCtlFg(p *theme.Palette) ui.Color {
 	if p.Dark {
-		return ui.Hex("#a1a1aa")
+		return ui.Hex("#9aa2b4")
 	}
-	return ui.Hex("#63636b")
+	return ui.Hex("#555d6e")
 }

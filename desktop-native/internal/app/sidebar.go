@@ -79,6 +79,10 @@ func (a *App) sbFooterPad(c *ui.Context, p *theme.Palette, border ui.Color, pad 
 	row.Children(func() {
 		more := a.palMoreButton(c, p) // menus_more.go
 		a.palMoreMenu(c, p, more)
+		a.sbSettingsButton(c, p)
+		a.sbThemeToggleButton(c, p)
+		f.need += 2 * (iconBtn + 2)
+		f.icons += 2 * (iconBtn + 2)
 		a.sxSettingsChip(c, p) // SettingsWindowChip ml-1 (sx_sidebar.go)
 		a.ux28Pill(c, p)       // ux28_snooze.go: Snoozed N
 		a.bgRunPill(c, p)      // ux_bg_runs.go: Background N
@@ -98,6 +102,61 @@ func (a *App) sbFooterPad(c *ui.Context, p *theme.Palette, border ui.Color, pad 
 		a.sbmoPluginBadge(c, p)
 	})
 	f.end(a, c)
+}
+
+// sbSettingsButton is an always-visible Settings button in the sidebar footer
+// so users never have to hunt inside the More menu.
+func (a *App) sbSettingsButton(c *ui.Context, p *theme.Palette) {
+	label := i18n.T("settings.title", "Settings")
+	b := ui.ButtonBase(c.Key("sb-foot-settings")).Size(iconBtn, iconBtn).MarginStart(2).Radius(8.125).
+		Label(label).Tooltip(label).Justify(ui.Center).AlignItems(ui.Center)
+	hovered := b.Hovered()
+	if hovered {
+		b.Background(p.Muted.Alpha(0.5))
+	}
+	b.Transition(colorFade(hoverDuration))
+	fg := p.MutedForeground
+	if hovered {
+		fg = p.Foreground
+	}
+	b.Children(func() {
+		ui.Icon(c, luCog).Size(iconSize, iconSize).TextColor(fg)
+	})
+	if b.Clicked() {
+		a.showSettings("general", "")
+	}
+}
+
+// sbThemeToggleButton is a one-click Light/Dark theme switch in the sidebar footer.
+func (a *App) sbThemeToggleButton(c *ui.Context, p *theme.Palette) {
+	icon := siUiMoon
+	tip := i18n.T("sidebar.switchToDark", "Switch to dark mode")
+	next := "dark"
+	if p.Dark {
+		icon = siUiSun
+		tip = i18n.T("sidebar.switchToLight", "Switch to light mode")
+		next = "light"
+	}
+	b := ui.ButtonBase(c.Key("sb-foot-theme")).Size(iconBtn, iconBtn).MarginStart(2).Radius(8.125).
+		Label(tip).Tooltip(tip).Justify(ui.Center).AlignItems(ui.Center)
+	hovered := b.Hovered()
+	if hovered {
+		b.Background(p.Muted.Alpha(0.5))
+	}
+	b.Transition(colorFade(hoverDuration))
+	fg := p.MutedForeground
+	if hovered {
+		fg = p.Foreground
+	}
+	b.Children(func() {
+		ui.Icon(c, icon).Size(iconSize, iconSize).TextColor(fg)
+	})
+	if b.Clicked() {
+		a.palPutTheme(next)
+		if a.sw.local != nil {
+			a.sw.set("general.theme", next)
+		}
+	}
 }
 
 func (a *App) threadListView(c *ui.Context, p *theme.Palette, collapsed bool) {

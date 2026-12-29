@@ -118,30 +118,55 @@ func (a *App) topBar(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// home is the new-chat hero: avatar, serif heading, subtitle, composer.
+// home is the Manty personal assistant welcome screen: clickable avatar,
+// dynamic greeting, calm subtitle, composer, and either setup guidance or
+// one-click starter cards.
 func (a *App) home(c *ui.Context, p *theme.Palette) {
+	name := a.mantyName()
+	av, avCol := a.mantyAvatar()
+	if av == nil || strings.TrimSpace(*av) == "" {
+		av, avCol = &defaultMantyAvatar, defaultMantyColor
+	}
 	host := a.w8HomeDrop(ui.Column(c)).Grow(1)
-	host.AlignItems(ui.Center).Justify(ui.Center).Padding(w3Num(0.9, 0.9+fa7RetroGap), 26, 9.1, 26).Children(func() { // fa7: +8 under the 31px retro band; m3: hero centre at Electron's (heading y 388.7)
-		logo := a.mpHeroFade(c, ui.Image(c, theme.AlmaIcon()).Size(78, 78).Label("Alma")) // mp_messages.go: hero-fade
+	host.AlignItems(ui.Center).Justify(ui.Center).Padding(w3Num(0.9, 0.9+fa7RetroGap), 26, 16, 26).Children(func() {
+		tip := i18n.T("main.customizeAvatarTooltip", "Click to customize {{name}}'s photo & name", "name", name)
+		avBtn := ui.ButtonBase(c.Key("home-manty-avatar")).Padding(4).Radius(999).AlignItems(ui.Center).Justify(ui.Center).
+			Label(name).Tooltip(tip)
+		ringCol := ui.Transparent
+		if avBtn.Hovered() {
+			ringCol = p.Primary.Alpha(0.4)
+		}
+		avBtn.Border(2, ringCol).Transition(colorFade(hoverDuration))
+		mgPress(avBtn, .95, avBtn.Pressed())
+		avBtn.Children(func() {
+			botAvatar(c.Key("home-manty-av"), p, av, avCol, "alma", 60, false)
+		})
+		if avBtn.Clicked() {
+			a.showSettings("general", "")
+		}
+		logo := a.mpHeroFade(c, avBtn)
 		// The hero is centred: the room its composer can grow into is as
-		// much again below as above the logo (composer_expand.go).
+		// much again below as above the avatar (composer_expand.go).
 		a.cmp.expand.free = max(0, 2*(logo.LayoutBounds().Y-host.LayoutBounds().Y)) + .01
-		a.mpHeroFade(c, ui.Text(c, i18n.T("main.heroTitle", "Where shall we begin?")).Font(theme.FontSerif).FontSize(29.25).FontWeight(600).
-			LineHeight(32.5/29.25).LetterSpacing(-0.73).TextColor(p.Foreground).Margin(19.5, 0, 0, 0))
-		a.mpHeroFade(c, ui.Text(c, i18n.T("main.heroSubtitle", "An idea, a half-thought, a paste — Alma takes it from there.")).
-			FontSize(textSm).LineHeight(lhSm).TextColor(p.MutedForeground).Margin(9.7, 0, 0, 0))
-		// Main.tsx's w-full inside max-w-2xl px-8: as wide as 494 where
-		// there is room, narrower with the window. A fixed Width(494) kept
-		// the composer at 494 in a narrow window, past the pane's edge.
-		a.mpHeroFade(c, ui.Column(c).WidthPercent(100).MaxWidth(494).MinWidth(0).Margin(26, 0, 0, 0)).Children(func() {
+
+		a.mpHeroFade(c, ui.Text(c, i18n.T("main.heroGreeting", "Hi, I'm {{name}}", "name", name)).
+			FontSize(28).FontWeight(600).LineHeight(1.22).LetterSpacing(-0.5).
+			TextColor(p.Foreground).TextAlign(ui.Center).Margin(14, 0, 0, 0))
+		a.mpHeroFade(c, ui.Text(c, i18n.T("main.heroSubtitle", "Your personal AI assistant for emails, docs, schedules, web tasks, and daily planning.")).
+			FontSize(textSm).LineHeight(1.5).TextColor(p.MutedForeground).MaxWidth(480).TextAlign(ui.Center).Margin(8, 0, 0, 0))
+
+		a.mpHeroFade(c, ui.Column(c).WidthPercent(100).MaxWidth(560).MinWidth(0).Margin(22, 0, 0, 0)).Children(func() {
 			a.composer(c, p, true)
 		})
-		a.a1HomeSuggestions(c, p) // a1_main.go
-		a.cvNoModelCTA(c, p)      // chatview_home.go: no usable model guidance
+		if a.cvNoModel() {
+			a.cvNoModelCTA(c, p) // chatview_home.go: friendly Manty setup banner + quick connect
+		} else {
+			a.cvMantyStarters(c, p) // chatview_home.go: one-click personal assistant starter cards
+		}
 		if a.client == nil {
 			ui.Row(c).Gap(6.5).Margin(13, 0, 0, 0).AlignItems(ui.Center).Children(func() {
 				ui.Spinner(c).FontSize(textSm).LineHeight(lhSm)
-				ui.Text(c, i18n.T("chat.serverStarting", "Starting the Alma server…")).FontSize(textSm).LineHeight(lhSm).TextColor(p.MutedForeground)
+				ui.Text(c, i18n.T("chat.serverStarting", "Starting the Manty server…")).FontSize(textSm).LineHeight(lhSm).TextColor(p.MutedForeground)
 			})
 		}
 	})
