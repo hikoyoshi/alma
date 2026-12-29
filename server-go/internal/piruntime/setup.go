@@ -109,8 +109,8 @@ func resolveManagedPi(dataDir string) (exe string, prefixArgs []string, binPath 
 	return "", nil, ""
 }
 
-// readPiAuthProviders inspects ~/.pi/agent/auth.json for logged-in OAuth/subscription providers.
-func readPiAuthProviders() []string {
+// ReadPiAuthProviders inspects ~/.pi/agent/auth.json for logged-in OAuth/subscription providers.
+func ReadPiAuthProviders() []string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
 		return nil
@@ -131,6 +131,25 @@ func readPiAuthProviders() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// ReadPiDefaultProvider returns defaultProvider from ~/.pi/agent/settings.json if configured.
+func ReadPiDefaultProvider() string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(filepath.Join(home, ".pi", "agent", "settings.json"))
+	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
+		return ""
+	}
+	var obj struct {
+		DefaultProvider string `json:"defaultProvider"`
+	}
+	if json.Unmarshal(raw, &obj) != nil {
+		return ""
+	}
+	return strings.TrimSpace(obj.DefaultProvider)
 }
 
 func detectEnvProviders() []string {
@@ -158,7 +177,7 @@ func detectEnvProviders() []string {
 func (m *Manager) CheckSetup(ctx context.Context, customBinary string, almaProviders []string) SetupStatus {
 	st := SetupStatus{
 		AlmaProviders:    almaProviders,
-		PiOAuthProviders: readPiAuthProviders(),
+		PiOAuthProviders: ReadPiAuthProviders(),
 		EnvProviders:     detectEnvProviders(),
 	}
 	_, nodeErr := exec.LookPath("node")

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -40,22 +41,53 @@ func (s *Server) resolvePiConfig(ctx context.Context, bot *bots.BotProfile) piru
 			}
 		}
 	}
-	if cfg.Model == "" && bot.Model != nil && strings.TrimSpace(*bot.Model) != "" {
-		m := strings.TrimSpace(*bot.Model)
-		// Strip Alma's "providerId:modelId" prefix only if it's a UUID-like provider id.
-		if _, rest, ok := strings.Cut(m, ":"); ok && rest != "" && !strings.Contains(m, "/") {
-			cfg.Model = rest
-		} else {
-			cfg.Model = m
+	// If the user wrote "provider/model" in Pi model (e.g. "openai-codex/gpt-5.3-codex"),
+	// split out --provider explicitly so pi never falls back to an unrelated API-key provider.
+	if cfg.Provider == "" && cfg.Model != "" {
+		if prov, mod, ok := strings.Cut(cfg.Model, "/"); ok && strings.TrimSpace(prov) != "" && strings.TrimSpace(mod) != "" {
+			cfg.Provider = strings.TrimSpace(prov)
+			cfg.Model = strings.TrimSpace(mod)
 		}
 	}
-	if env := s.resolvePiProviderEnv(ctx, bot); len(env) > 0 {
-		if cfg.Env == nil {
-			cfg.Env = map[string]string{}
+
+	// Prioritize pi's native subscription OAuth (~/.pi/agent/auth.json) whenever configured.
+	oauthProviders := piruntime.ReadPiAuthProviders()
+	hasOAuth := func(prov string) bool {
+		for _, p := range oauthProviders {
+			if strings.EqualFold(p, prov) {
+				return true
+			}
 		}
-		for k, v := range env {
-			if cfg.Env[k] == "" {
-				cfg.Env[k] = v
+		return false
+	}
+
+	usingPiOAuth := false
+	if len(oauthProviders) > 0 {
+		if cfg.Provider == "" {
+			defProv := piruntime.ReadPiDefaultProvider()
+			if defProv != "" && hasOAuth(defProv) {
+				usingPiOAuth = true
+			} else if defProv == "" {
+				// Pin the logged-in OAuth provider explicitly (e.g. openai-codex) so
+				// stray OPENAI_API_KEY env vars can never hijack subscription auth.
+				cfg.Provider = oauthProviders[0]
+				usingPiOAuth = true
+			}
+		} else if hasOAuth(cfg.Provider) {
+			usingPiOAuth = true
+		}
+	}
+
+	// Only inherit official Alma API keys when pi is not using its own OAuth credentials.
+	if !usingPiOAuth {
+		if env := s.resolvePiProviderEnv(ctx, bot); len(env) > 0 {
+			if cfg.Env == nil {
+				cfg.Env = map[string]string{}
+			}
+			for k, v := range env {
+				if cfg.Env[k] == "" {
+					cfg.Env[k] = v
+				}
 			}
 		}
 	}
@@ -467,10 +499,101 @@ func (s *Server) runPiBotDMTurn(bot *bots.BotProfile, threadID, prompt, sysAppen
 	_ = s.Threads.Broadcast(ctx, "thread_generating", json.RawMessage(jsonx.Marshal(genEnd)), nil)
 }
 
-// resolvePiProviderEnv reads enabled LLM providers from Alma's providers table
-// and maps their API keys (and custom base URLs) into the standard environment
-// variables read by pi CLI (@mariozechner/pi-coding-agent), so users do not
-// have to configure API keys a second time for pi.
+func isOfficialOrEmptyBaseURL(raw string, allowedDomains ...string) bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return true
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		return false
+	}
+	for _, d := range allowedDomains {
+		d = strings.ToLower(d)
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
+func isPlaceholderAPIKey(key string) bool {
+	k := strings.ToLower(strings.TrimSpace(key))
+	if k == "" {
+		return true
+	}
+	switch k {
+	case "none", "dummy", "ollama", "lm-studio", "lmstudio", "local", "not-needed", "oauth", "empty", "test":
+		return true
+	}
+	return false
+}
+
+// piInheritableProviderEnv maps an enabled Alma provider row to standard pi CLI
+// env vars ONLY if it targets an official built-in endpoint. Local / custom
+// OpenAI-compatible proxies (e.g. Ollama, LAN servers) and ACP CLI providers
+// are excluded because pi's built-in openai/anthropic providers only talk to
+// official endpoints and would fail with 401 on custom keys.
+func piInheritableProviderEnv(typ, key, baseURL string) (map[string]string, bool) {
+	key = strings.TrimSpace(key)
+	baseURL = strings.TrimSpace(baseURL)
+	if isPlaceholderAPIKey(key) {
+		return nil, false
+	}
+	switch strings.ToLower(strings.TrimSpace(typ)) {
+	case "anthropic":
+		if !isOfficialOrEmptyBaseURL(baseURL, "anthropic.com") {
+			return nil, false
+		}
+		return map[string]string{"ANTHROPIC_API_KEY": key}, true
+	case "openai":
+		if !isOfficialOrEmptyBaseURL(baseURL, "openai.com") {
+			return nil, false
+		}
+		return map[string]string{"OPENAI_API_KEY": key}, true
+	case "google", "gemini":
+		if !isOfficialOrEmptyBaseURL(baseURL, "googleapis.com") {
+			return nil, false
+		}
+		return map[string]string{"GEMINI_API_KEY": key, "GOOGLE_API_KEY": key}, true
+	case "openrouter":
+		if !isOfficialOrEmptyBaseURL(baseURL, "openrouter.ai") {
+			return nil, false
+		}
+		return map[string]string{"OPENROUTER_API_KEY": key}, true
+	case "deepseek":
+		if !isOfficialOrEmptyBaseURL(baseURL, "deepseek.com") {
+			return nil, false
+		}
+		return map[string]string{"DEEPSEEK_API_KEY": key}, true
+	case "xai":
+		if !isOfficialOrEmptyBaseURL(baseURL, "x.ai") {
+			return nil, false
+		}
+		return map[string]string{"XAI_API_KEY": key}, true
+	case "groq":
+		if !isOfficialOrEmptyBaseURL(baseURL, "groq.com") {
+			return nil, false
+		}
+		return map[string]string{"GROQ_API_KEY": key}, true
+	case "mistral":
+		if !isOfficialOrEmptyBaseURL(baseURL, "mistral.ai") {
+			return nil, false
+		}
+		return map[string]string{"MISTRAL_API_KEY": key}, true
+	default:
+		// Exclude openai-compatible, custom, azure, acp, codex, claude-code, etc.
+		return nil, false
+	}
+}
+
+// resolvePiProviderEnv reads enabled official LLM providers from Alma's
+// providers table and maps their API keys into the standard environment
+// variables read by pi CLI, without leaking local/custom/ACP provider keys.
 func (s *Server) resolvePiProviderEnv(ctx context.Context, bot *bots.BotProfile) map[string]string {
 	db := s.DB()
 	if db == nil {
@@ -487,47 +610,19 @@ func (s *Server) resolvePiProviderEnv(ctx context.Context, bot *bots.BotProfile)
 	defer rows.Close()
 
 	env := map[string]string{}
-	setIfEmpty := func(k, v string) {
-		v = strings.TrimSpace(v)
-		if v != "" && env[k] == "" {
-			env[k] = v
-		}
-	}
-
 	for rows.Next() {
 		var typ, key, baseURL string
 		if rows.Scan(&typ, &key, &baseURL) != nil {
 			continue
 		}
-		key = strings.TrimSpace(key)
-		baseURL = strings.TrimSpace(baseURL)
-		if key == "" {
+		mapped, ok := piInheritableProviderEnv(typ, key, baseURL)
+		if !ok {
 			continue
 		}
-		switch strings.ToLower(strings.TrimSpace(typ)) {
-		case "anthropic":
-			setIfEmpty("ANTHROPIC_API_KEY", key)
-			if baseURL != "" {
-				setIfEmpty("ANTHROPIC_BASE_URL", baseURL)
+		for k, v := range mapped {
+			if env[k] == "" {
+				env[k] = v
 			}
-		case "openai", "openai-compatible", "azure", "custom":
-			setIfEmpty("OPENAI_API_KEY", key)
-			if baseURL != "" {
-				setIfEmpty("OPENAI_BASE_URL", baseURL)
-			}
-		case "google", "gemini":
-			setIfEmpty("GEMINI_API_KEY", key)
-			setIfEmpty("GOOGLE_API_KEY", key)
-		case "openrouter":
-			setIfEmpty("OPENROUTER_API_KEY", key)
-		case "deepseek":
-			setIfEmpty("DEEPSEEK_API_KEY", key)
-		case "xai":
-			setIfEmpty("XAI_API_KEY", key)
-		case "groq":
-			setIfEmpty("GROQ_API_KEY", key)
-		case "mistral":
-			setIfEmpty("MISTRAL_API_KEY", key)
 		}
 	}
 	return env
@@ -693,8 +788,8 @@ func (s *Server) registerPiRuntimeRoutes(r *router.Registry) {
 	})
 }
 
-// enabledAlmaProviderNames returns deduplicated names/types of enabled Alma LLM
-// providers that have an API key configured (inherited automatically by pi CLI).
+// enabledAlmaProviderNames returns deduplicated names/types of enabled official
+// Alma LLM providers whose API keys can be safely inherited by pi CLI.
 func (s *Server) enabledAlmaProviderNames(ctx context.Context) []string {
 	s.openDB()
 	db := s.DB()
@@ -702,7 +797,7 @@ func (s *Server) enabledAlmaProviderNames(ctx context.Context) []string {
 		return nil
 	}
 	rows, err := db.QueryContext(ctx, `
-		SELECT COALESCE(NULLIF(TRIM(name), ''), type)
+		SELECT COALESCE(NULLIF(TRIM(name), ''), type), type, COALESCE(api_key, ''), COALESCE(base_url, '')
 		FROM providers
 		WHERE enabled = 1 AND api_key IS NOT NULL AND TRIM(api_key) != ''
 		ORDER BY updated_at DESC`)
@@ -714,8 +809,11 @@ func (s *Server) enabledAlmaProviderNames(ctx context.Context) []string {
 	seen := map[string]bool{}
 	var out []string
 	for rows.Next() {
-		var name string
-		if rows.Scan(&name) != nil {
+		var name, typ, key, baseURL string
+		if rows.Scan(&name, &typ, &key, &baseURL) != nil {
+			continue
+		}
+		if _, ok := piInheritableProviderEnv(typ, key, baseURL); !ok {
 			continue
 		}
 		name = strings.TrimSpace(name)

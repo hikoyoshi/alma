@@ -178,20 +178,43 @@ func TestPiBotInSharedBotRoomAndDM(t *testing.T) {
 		t.Fatal("timed out waiting for pi Bot Room lane reply in chat_messages")
 	}
 
-	// 3. Provider key inheritance: Alma's enabled providers flow automatically into pi's env.
+	// 3. Provider key inheritance: official Alma providers flow into pi's env,
+	// while custom/local OpenAI-compatible proxies (like a LAN server) and ACP
+	// providers are excluded so they never poison OPENAI_API_KEY with 401s.
+	t.Setenv("HOME", t.TempDir()) // isolate from host ~/.pi/agent/auth.json
 	if _, err := db.ExecContext(ctx, `
 		INSERT INTO providers (id, name, type, api_key, base_url, models, enabled, created_at, updated_at) VALUES
 		('p_anth', 'Anthropic', 'anthropic', 'sk-ant-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
-		('p_oa', 'OpenAI', 'openai', 'sk-oa-test', 'https://api.example.com/v1', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
+		('p_imac', 'Imac', 'openai-compatible', 'ae15f15700000000dbb8', 'http://192.168.1.50:11434/v1', '[]', 1, '2026-12-28T00:00:02Z', '2026-12-28T00:00:02Z'),
+		('p_oa_custom', 'Custom Proxy', 'openai', 'proxy-key-bad', 'https://my-proxy.example.com/v1', '[]', 1, '2026-12-28T00:00:01Z', '2026-12-28T00:00:01Z'),
+		('p_oa', 'OpenAI', 'openai', 'sk-oa-test', 'https://api.openai.com/v1', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
 		('p_gem', 'Gemini', 'google', 'AIza-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z')`); err != nil {
 		t.Fatalf("seed providers: %v", err)
 	}
 	piCfg := s.resolvePiConfig(ctx, piBot)
 	if piCfg.Env["ANTHROPIC_API_KEY"] != "sk-ant-test" ||
 		piCfg.Env["OPENAI_API_KEY"] != "sk-oa-test" ||
-		piCfg.Env["OPENAI_BASE_URL"] != "https://api.example.com/v1" ||
 		piCfg.Env["GEMINI_API_KEY"] != "AIza-test" {
 		t.Fatalf("unexpected inherited provider env: %+v", piCfg.Env)
+	}
+
+	// 3b. When ~/.pi/agent/auth.json has subscription OAuth (e.g. openai-codex),
+	// pi MUST pin the OAuth provider and NOT inject Alma API keys into env.
+	oauthHome := t.TempDir()
+	t.Setenv("HOME", oauthHome)
+	authPath := filepath.Join(oauthHome, ".pi", "agent", "auth.json")
+	if err := os.MkdirAll(filepath.Dir(authPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(authPath, []byte(`{"openai-codex":{"type":"oauth","access":"tok"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	staleModel := "p_imac:gpt-5.4"
+	piBotWithStale := *piBot
+	piBotWithStale.Model = &staleModel
+	oauthCfg := s.resolvePiConfig(ctx, &piBotWithStale)
+	if oauthCfg.Provider != "openai-codex" || oauthCfg.Model != "" || len(oauthCfg.Env) != 0 {
+		t.Fatalf("expected OAuth priority with no leaked Alma env/model, got: %+v", oauthCfg)
 	}
 
 	// 4. Async `alma bot ask` background delegation to Pi Bot posts concise summary back to report thread.
