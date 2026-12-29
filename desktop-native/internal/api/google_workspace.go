@@ -12,6 +12,8 @@ type GoogleWorkspaceServiceInfo struct {
 
 // GoogleWorkspaceStatus is the safe status returned by GET /api/google-workspace/status.
 type GoogleWorkspaceStatus struct {
+	AuthMode          string                       `json:"authMode"` // "browser" | "oauth"
+	BrowserSignedIn   bool                         `json:"browserSignedIn"`
 	Configured        bool                         `json:"configured"`
 	Connected         bool                         `json:"connected"`
 	Email             string                       `json:"email,omitempty"`
@@ -65,6 +67,19 @@ func (c *Client) SaveGoogleWorkspaceServices(ctx context.Context, services []str
 		"services": services,
 	}
 	err := c.do(ctx, "POST", "/api/google-workspace/services", body, &out)
+	return out, err
+}
+
+func (c *Client) SaveGoogleWorkspaceMode(ctx context.Context, authMode string, browserSignedIn *bool) (GoogleWorkspaceStatus, error) {
+	var out GoogleWorkspaceStatus
+	body := map[string]any{}
+	if authMode != "" {
+		body["authMode"] = authMode
+	}
+	if browserSignedIn != nil {
+		body["browserSignedIn"] = *browserSignedIn
+	}
+	err := c.do(ctx, "POST", "/api/google-workspace/mode", body, &out)
 	return out, err
 }
 

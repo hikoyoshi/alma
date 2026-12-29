@@ -377,3 +377,36 @@ func TestSelectiveServicesAndJSONImport(t *testing.T) {
 		t.Fatalf("expected drive to remain blocked until re-authorized")
 	}
 }
+
+func TestSaveAuthModeAndDefaultBrowserMode(t *testing.T) {
+	dir := t.TempDir()
+	svc := &Service{DataDir: dir}
+	if st := svc.Status(); st.AuthMode != "browser" || st.BrowserSignedIn {
+		t.Fatalf("expected fresh install default authMode=browser browserSignedIn=false, got %+v", st)
+	}
+	yes := true
+	st, err := svc.SaveAuthMode("browser", &yes)
+	if err != nil {
+		t.Fatalf("SaveAuthMode(browser, true) failed: %v", err)
+	}
+	if st.AuthMode != "browser" || !st.BrowserSignedIn {
+		t.Fatalf("unexpected status after browser sign-in: %+v", st)
+	}
+
+	// Reload from disk and switch to oauth mode.
+	svc2 := &Service{DataDir: dir}
+	if st2 := svc2.Status(); st2.AuthMode != "browser" || !st2.BrowserSignedIn {
+		t.Fatalf("state did not persist across reload: %+v", st2)
+	}
+	st3, err := svc2.SaveAuthMode("oauth", nil)
+	if err != nil {
+		t.Fatalf("SaveAuthMode(oauth) failed: %v", err)
+	}
+	if st3.AuthMode != "oauth" || !st3.BrowserSignedIn {
+		t.Fatalf("expected authMode=oauth preserving browserSignedIn=true, got %+v", st3)
+	}
+	if _, err := svc2.SaveAuthMode("enterprise", nil); err == nil {
+		t.Fatalf("expected error on invalid authMode")
+	}
+}
+

@@ -1,59 +1,62 @@
 ---
 name: google-workspace
-description: Read, search, create, and manage Gmail, Google Drive, Google Docs, Google Sheets, and Google Calendar via Alma's built-in Google Workspace OAuth2 API, with automatic browser automation fallback when OAuth is not configured, plus local Office/PDF document extraction and generation workflows. Use whenever the user mentions Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar, emails, spreadsheets, documents, schedules, or office files (PDF/DOCX/XLSX).
+description: Read, search, create, and manage personal Google services — Gmail, Google Drive, Google Docs, Google Sheets, and Google Calendar — using either Zero-Setup Browser Sign-in mode or Free Personal @gmail.com OAuth2 API, plus local Office/PDF document extraction and generation workflows. Use whenever the user mentions Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar, emails, spreadsheets, documents, schedules, or office files (PDF/DOCX/XLSX).
 allowed-tools:
   - Bash
   - Read
   - Write
-description-zh: "透過 OAuth2 API 或瀏覽器自動化備援，整合管理 Gmail、Google Drive、Docs、Sheets、Calendar 與 PDF/Office 文書工作流"
+description-zh: "連結個人 Google 服務（Gmail、Drive、Docs、Sheets、Calendar），支援免設定瀏覽器登入與免費個人帳號 OAuth API 雙模式，以及 PDF/Office 文書工作流"
 ---
 
-# Google Workspace & Personal Documents
+# Personal Google Services & Documents
 
-This skill gives the personal assistant unified access to **Gmail**, **Google Drive**, **Google Docs**, **Google Sheets**, and **Google Calendar** through the local Alma server (`/api/google-workspace/*`), plus local document processing (`PDF`, `DOCX`, `XLSX`, `Markdown`).
+This skill gives the personal assistant unified access to **personal Google services** (**Gmail**, **Google Drive**, **Google Docs**, **Google Sheets**, and **Google Calendar**) — works with any **free personal `@gmail.com` account** (no paid enterprise Google Workspace subscription required) — plus local document processing (`PDF`, `DOCX`, `XLSX`, `Markdown`).
 
-## 1. Check connection & enabled services first
+## 1. Check connection mode & enabled services first
 
 ```bash
 node scripts/gws.mjs status
 ```
 
-Inspect `configured`, `connected`, `enabledServices`, `grantedServices`, `needsReauth`, and `redirectUri`:
-- Only services listed in `enabledServices` & `grantedServices` are enabled via OAuth API (`gmail`, `drive`, `docs`, `sheets`, `calendar`). **Never enable or authorize services the user did not choose.**
-- If `connected: true` and the target service is in `grantedServices`, use `scripts/gws.mjs` directly (fast, reliable, works on Linux headless VPS).
-- If `connected: false` or the specific service is not enabled/authorized (or an operation requires a Google web surface not covered by REST API, such as Google Forms or Drive sharing settings):
-  - **Fallback automatically** to the `google-drive` skill (`alma iab`) or `browser` skill (In-App Browser / Playwright), OR offer to enable just that service.
+Inspect `authMode` (`"browser"` or `"oauth"`), `browserSignedIn`, `configured`, `connected`, `enabledServices`, `grantedServices`, `needsReauth`, and `redirectUri`:
+- **Strict per-service rule**: Only use services listed in `enabledServices` (`gmail`, `drive`, `docs`, `sheets`, `calendar`). **Never enable, authorize, or access services the user did not choose.**
+- **Mode 1 — Zero-Setup Browser Sign-in (`authMode: "browser"` or OAuth not connected)**:
+  - Use the `google-drive` skill (`alma iab` + `drive.js`) to browse, search (by filename or inside text/PDFs), and export Google Docs (`.md`/`.docx`) or Google Sheets (`.xlsx`/`.csv`) directly with the signed-in personal browser session.
+  - Use the `browser` skill (`alma iab`) to view/interact with `mail.google.com`, `calendar.google.com`, `docs.google.com`, or `drive.google.com`.
+  - **Honest editing note for Google Docs / Google Sheets**: Because Docs & Sheets render on HTML canvas, browser automation can do light cell/text edits (e.g. via the Sheets Name Box + keyboard input) or download → edit locally → re-upload, whereas **heavy/precise online Docs & Sheets editing** is much faster and more reliable via **Mode 2 (Personal OAuth API)**.
+- **Mode 2 — Free Personal `@gmail.com` OAuth2 API (`connected: true` and service in `grantedServices`)**:
+  - Use `scripts/gws.mjs` directly for fast, reliable full read/write access (Gmail, Drive, Docs, Sheets, Calendar) on both Desktop and Linux headless VPS.
 
-## 1b. Guided Installation / Alma-Assisted Setup
+## 1b. Guided Installation / Alma-Assisted Setup (Personal `@gmail.com`)
 
-When the user clicks **Ask Alma to Set Up** in **Settings → Channels → Google** or asks you to install/configure Google Workspace:
+When the user clicks **Ask Alma to Set Up** in **Settings → Channels → Google** or asks you to configure personal Google services:
 
 1. **Confirm which services the user wants** (never connect all 5 by default!):
    - Available IDs: `gmail`, `drive`, `docs`, `sheets`, `calendar`.
    - Save only the chosen services:
      ```bash
-     node scripts/gws.mjs services gmail,calendar
+     node scripts/gws.mjs services gmail,drive
      ```
-2. **Choose the easiest setup path with the user**:
-   - **Option A — OAuth2 API (recommended for daily use & headless VPS)**:
+2. **Respect the user's chosen mode (both work with free personal `@gmail.com`)**:
+   - **Mode 1 — Zero-Setup Browser Sign-in (`node scripts/gws.mjs mode browser`)**:
+     - No Google Cloud Console required. Guide the user to click **Sign in with Personal Google Account** in **Settings → Channels → Google** (or open `https://drive.google.com/drive/my-drive` in `alma iab` so they sign in once), then verify with `alma iab`.
+   - **Mode 2 — Free Personal `@gmail.com` OAuth2 API (`node scripts/gws.mjs mode oauth`)**:
+     - **CRITICAL for personal `@gmail.com` accounts (NOT enterprise Google Workspace)**:
+       - Free Google Cloud Console project (no credit card or paid Workspace required).
+       - On **OAuth consent screen**, ALWAYS choose **External** (NEVER **Internal**, which is restricted to paid Workspace organizations).
+       - Add the user's own `@gmail.com` address under **Test users** (allows immediate personal use without Google app verification).
      - Enable **only** the Google Cloud APIs matching the user's selected services:
        - `gmail` → `gmail.googleapis.com`
        - `drive` → `drive.googleapis.com`
        - `docs` → `docs.googleapis.com`
        - `sheets` → `sheets.googleapis.com`
        - `calendar` → `calendar-json.googleapis.com`
-     - If `gcloudInstalled: true` and signed in, you can enable only those APIs with `gcloud services enable <apis>`. Otherwise use the browser tool (`alma iab` / Playwright) or clear step-by-step instructions to open Google Cloud Console → **APIs & Services → Library** and **Credentials → Create OAuth Client ID (Desktop app or Web application)** with the exact `redirectUri` from `status`.
-     - Once the user downloads `client_secret_*.json` (often in `~/Downloads`), import it directly without manual copy-paste:
+     - Create an OAuth Client ID (Desktop app or Web application with the exact `redirectUri` from `status`), download `client_secret_*.json`, and import it directly:
        ```bash
        node scripts/gws.mjs import-json ~/Downloads/client_secret_xxx.json
-       ```
-     - Trigger the OAuth flow scoped strictly to the selected services:
-       ```bash
        node scripts/gws.mjs auth-start
        ```
        Open the returned `authUrl` in the browser (or give it to the user on headless VPS to approve and paste back the callback URL).
-   - **Option B — Zero-OAuth Browser Mode**:
-     - If the user prefers not to set up Google Cloud OAuth, open the desired service (`mail.google.com`, `drive.google.com`, `calendar.google.com`) in Alma's browser so they can sign in once, and automate directly.
 
 ## 2. Gmail Commands
 

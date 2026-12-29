@@ -17,6 +17,7 @@ type gwsServiceMeta struct {
 	labelDefault string
 	descKey      string
 	descDefault  string
+	webURL       string
 }
 
 var gwsServiceCatalog = []gwsServiceMeta{
@@ -26,6 +27,7 @@ var gwsServiceCatalog = []gwsServiceMeta{
 		labelDefault: "Gmail",
 		descKey:      "settings.google.svcGmailDesc",
 		descDefault:  "Read, search, draft, label, and send emails.",
+		webURL:       "https://mail.google.com/",
 	},
 	{
 		id:           "drive",
@@ -33,13 +35,15 @@ var gwsServiceCatalog = []gwsServiceMeta{
 		labelDefault: "Google Drive",
 		descKey:      "settings.google.svcDriveDesc",
 		descDefault:  "Browse, search, upload, download, and organize Drive files.",
+		webURL:       "https://drive.google.com/drive/my-drive",
 	},
 	{
 		id:           "docs",
 		labelKey:     "settings.google.svcDocs",
 		labelDefault: "Google Docs",
 		descKey:      "settings.google.svcDocsDesc",
-		descDefault:  "Read, create, and append content to Google Docs.",
+		descDefault:  "Read, create, and edit Google Docs.",
+		webURL:       "https://docs.google.com/document/",
 	},
 	{
 		id:           "sheets",
@@ -47,6 +51,7 @@ var gwsServiceCatalog = []gwsServiceMeta{
 		labelDefault: "Google Sheets",
 		descKey:      "settings.google.svcSheetsDesc",
 		descDefault:  "Read, create, update, and append spreadsheet rows.",
+		webURL:       "https://docs.google.com/spreadsheets/",
 	},
 	{
 		id:           "calendar",
@@ -54,6 +59,7 @@ var gwsServiceCatalog = []gwsServiceMeta{
 		labelDefault: "Google Calendar",
 		descKey:      "settings.google.svcCalendarDesc",
 		descDefault:  "View, create, update, and delete calendar events.",
+		webURL:       "https://calendar.google.com/",
 	},
 }
 
@@ -61,6 +67,7 @@ type chGoogleState struct {
 	loaded       bool
 	busy         bool
 	status       api.GoogleWorkspaceStatus
+	authMode     string // "browser" | "oauth"
 	selected     map[string]bool
 	clientID     string
 	clientSecret string
@@ -75,6 +82,11 @@ type chGoogleState struct {
 
 func (g *chGoogleState) syncFromStatus(st api.GoogleWorkspaceStatus) {
 	g.status = st
+	if st.AuthMode == "oauth" || st.AuthMode == "browser" {
+		g.authMode = st.AuthMode
+	} else if g.authMode == "" {
+		g.authMode = "browser"
+	}
 	if g.selected == nil {
 		g.selected = map[string]bool{}
 	}
@@ -90,6 +102,16 @@ func (g *chGoogleState) syncFromStatus(st api.GoogleWorkspaceStatus) {
 	if g.redirectURI == "" {
 		g.redirectURI = st.RedirectURI
 	}
+}
+
+func (g *chGoogleState) effectiveMode() string {
+	if g.authMode == "oauth" || g.authMode == "browser" {
+		return g.authMode
+	}
+	if g.status.AuthMode == "oauth" || g.status.AuthMode == "browser" {
+		return g.status.AuthMode
+	}
+	return "browser"
 }
 
 func (g *chGoogleState) selectedList() []string {
@@ -148,6 +170,54 @@ func (a *App) chGoogleRefresh(g *chGoogleState) {
 	}()
 }
 
+func (a *App) chGoogleSetMode(g *chGoogleState, mode string, browserSignedIn *bool, successMsg string) {
+	if a.client == nil || g.busy {
+		return
+	}
+	if mode != "" {
+		g.authMode = mode
+	}
+	g.busy, g.err, g.msg = true, "", ""
+	client := a.client
+	go func() {
+		st, err := client.SaveGoogleWorkspaceMode(a.ctx, mode, browserSignedIn)
+		a.update(func() {
+			g.busy = false
+			if err != nil {
+				g.err = err.Error()
+				return
+			}
+			g.syncFromStatus(st)
+			if successMsg != "" {
+				g.msg = successMsg
+			}
+		})
+	}()
+}
+
+func (a *App) chGoogleOpenBrowserSignIn(g *chGoogleState, targetURL string) {
+	if targetURL == "" {
+		selected := g.selectedList()
+		if len(selected) > 0 {
+			for _, svc := range gwsServiceCatalog {
+				if svc.id == selected[0] {
+					targetURL = svc.webURL
+					break
+				}
+			}
+		}
+		if targetURL == "" {
+			targetURL = "https://drive.google.com/drive/my-drive"
+		}
+	}
+	g.msg = i18n.T("settings.google.msgBrowserOpened", "Opened Alma sign-in window. Sign in with your personal @gmail.com account and close the window when done — cookies will sync automatically.")
+	g.err = ""
+	a.gwOpenPersonalGoogleSignIn(targetURL, func() {
+		signedIn := true
+		a.chGoogleSetMode(g, "browser", &signedIn, i18n.T("settings.google.msgBrowserSynced", "Personal Google browser session synced to Alma In-App Browser."))
+	})
+}
+
 func (a *App) chGoogleToggleService(g *chGoogleState, id string) {
 	if a.client == nil || g.busy {
 		return
@@ -168,7 +238,7 @@ func (a *App) chGoogleToggleService(g *chGoogleState, id string) {
 				return
 			}
 			g.syncFromStatus(st)
-			if st.NeedsReauth {
+			if g.effectiveMode() == "oauth" && st.NeedsReauth {
 				g.msg = i18n.T("settings.google.msgServicesChangedReauth", "Service selection saved. Click Update Authorization below to apply the updated Google permissions.")
 			} else {
 				g.msg = i18n.T("settings.google.msgServicesSaved", "Saved selected Google services.")
@@ -196,7 +266,7 @@ func (a *App) chGoogleSaveConfig(g *chGoogleState) {
 			g.syncFromStatus(st)
 			g.clientSecret = ""
 			g.redirectURI = st.RedirectURI
-			g.msg = i18n.T("settings.google.msgSaved", "Saved Google OAuth configuration.")
+			g.msg = i18n.T("settings.google.msgSaved", "Saved personal Google OAuth configuration.")
 		})
 	}()
 }
@@ -225,7 +295,7 @@ func (a *App) chGoogleImportJSON(g *chGoogleState) {
 			g.jsonPaste = ""
 			g.clientSecret = ""
 			g.redirectURI = st.RedirectURI
-			g.msg = i18n.T("settings.google.msgJsonImported", "Imported Google OAuth credentials from JSON.")
+			g.msg = i18n.T("settings.google.msgJsonImported", "Imported personal Google OAuth credentials from JSON.")
 		})
 	}()
 }
@@ -252,7 +322,7 @@ func (a *App) chGoogleStartAuth(g *chGoogleState) {
 			}
 			g.authURL = res.AuthURL
 			g.authState = res.State
-			g.msg = i18n.T("settings.google.msgAuthStarted", "Authorization URL ready. Complete sign-in in your browser, or paste the callback URL / code below on a headless VPS.")
+			g.msg = i18n.T("settings.google.msgAuthStarted", "Authorization URL ready. Complete sign-in in your browser with your personal Google account, or paste the callback URL / code below on a headless VPS.")
 			if res.AuthURL != "" {
 				go openExternal(res.AuthURL)
 			}
@@ -282,7 +352,7 @@ func (a *App) chGoogleExchange(g *chGoogleState) {
 			g.syncFromStatus(st)
 			g.manualCode = ""
 			g.authURL = ""
-			g.msg = i18n.T("settings.google.msgConnected", "Connected Google Workspace account.")
+			g.msg = i18n.T("settings.google.msgConnected", "Connected personal Google account.")
 		})
 	}()
 }
@@ -303,16 +373,17 @@ func (a *App) chGoogleDisconnect(g *chGoogleState) {
 			}
 			g.syncFromStatus(st)
 			g.authURL = ""
-			g.msg = i18n.T("settings.google.msgDisconnected", "Disconnected Google Workspace.")
+			g.msg = i18n.T("settings.google.msgDisconnected", "Disconnected personal Google OAuth.")
 		})
 	}()
 }
 
-// chGoogleAskAlmaSetup opens a fresh Alma chat pre-filled with a guided setup
-// prompt for Google Workspace, respecting the user's selected services so Alma
-// never enables or links unwanted services.
+// chGoogleAskAlmaSetup opens a fresh Alma chat pre-filled with a personal-account
+// guided setup prompt (strictly for free personal @gmail.com accounts, never
+// enterprise Workspace Internal mode).
 func (a *App) chGoogleAskAlmaSetup(g *chGoogleState) {
 	selected := g.selectedList()
+	mode := g.effectiveMode()
 	redir := strings.TrimSpace(g.redirectURI)
 	if redir == "" {
 		redir = g.status.RedirectURI
@@ -322,17 +393,27 @@ func (a *App) chGoogleAskAlmaSetup(g *chGoogleState) {
 	}
 
 	var prompt string
-	if len(selected) > 0 {
+	if mode == "browser" {
+		svcText := strings.Join(selected, ", ")
+		if svcText == "" {
+			svcText = "the services I choose"
+		}
+		prompt = i18n.T(
+			"settings.google.askAlmaPromptBrowser",
+			"Please help me set up Personal Google Services using Zero-Setup Browser Sign-in mode (free personal @gmail.com account, no Google Cloud Console). Selected services: {{services}}. Check current status (`node scripts/gws.mjs status`), verify my browser login session for those services via `alma iab`, and confirm how to search/read/use them.",
+			"services", svcText,
+		)
+	} else if len(selected) > 0 {
 		prompt = i18n.T(
 			"settings.google.askAlmaPromptSelected",
-			"Please use the google-workspace skill to help me set up and install Google Workspace integration step by step. Only enable and connect these selected services: {{services}} (do NOT connect unselected Google services). My callback Redirect URI is {{redirectUri}}. Check current status first (`node scripts/gws.mjs status`), help me enable only the needed Google Cloud APIs and OAuth credentials (or import client_secret.json), and start authorization when ready.",
+			"Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) via OAuth API step by step. Only enable and connect these selected services: {{services}} (do NOT connect unselected services). Remember: for personal @gmail.com accounts, on OAuth Consent Screen choose External (NOT Internal) and add my @gmail.com under Test users. My callback Redirect URI is {{redirectUri}}. Check current status first (`node scripts/gws.mjs status`), help me enable only the needed APIs and import client_secret.json, then start authorization.",
 			"services", strings.Join(selected, ", "),
 			"redirectUri", redir,
 		)
 	} else {
 		prompt = i18n.T(
 			"settings.google.askAlmaPromptChoose",
-			"Please use the google-workspace skill to help me set up Google Workspace integration step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all of them at once), save my choices via `node scripts/gws.mjs services`, then help me set up OAuth credentials (Redirect URI: {{redirectUri}}) or browser automation fallback and complete authorization.",
+			"Please use the google-workspace skill to help me connect my FREE PERSONAL @gmail.com Google account (NOT enterprise Workspace) step by step. First ask me which specific services I want to connect (Gmail, Google Drive, Google Docs, Google Sheets, Google Calendar — do NOT connect all at once) and whether I prefer Zero-Setup Browser Sign-in or free personal OAuth API (External + Test users, Redirect URI: {{redirectUri}}), save my choices via `node scripts/gws.mjs services`, and guide me through setup.",
 			"redirectUri", redir,
 		)
 	}
@@ -352,14 +433,16 @@ func (a *App) chGoogle(c *ui.Context, p *theme.Palette, st *chState) {
 		a.chGoogleRefresh(g)
 	}
 	selected := g.selectedList()
+	mode := g.effectiveMode()
 
-	// Card 1: Connection Status + Alma-Assisted Setup Preflight
+	// Card 1: Connection Status + Mode Switcher + Alma-Assisted Setup
 	sCard(c.Key("gws-status"), p, func() {
 		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(10).Wrap().Children(func() {
 			ui.Column(c).Gap(2).Grow(1).MinWidth(220).Children(func() {
-				d6H3(c, p, T("settings.google.heading", "Google Workspace"))
-				if g.status.Connected {
-					lbl := T("settings.google.connected", "Connected")
+				d6H3(c, p, T("settings.google.heading", "Personal Google Services"))
+				switch {
+				case g.status.Connected:
+					lbl := T("settings.google.connectedOAuth", "Connected (Personal OAuth API)")
 					if g.status.Email != "" {
 						lbl += " — " + g.status.Email
 					}
@@ -367,13 +450,19 @@ func (a *App) chGoogle(c *ui.Context, p *theme.Palette, st *chState) {
 						lbl += " (" + gwsJoinServiceLabels(g.status.GrantedServices) + ")"
 					}
 					ui.Text(c, lbl).FontSize(textXs).TextColor(chEmerald)
-				} else {
-					d6Xs(c, p, T("settings.google.notConnected", "Not connected via OAuth. Choose the services you want below, or let Alma guide you through setup."))
+				case mode == "browser" && g.status.BrowserSignedIn:
+					lbl := T("settings.google.connectedBrowser", "Ready (Browser Sign-in Mode)")
+					if len(selected) > 0 {
+						lbl += " (" + gwsJoinServiceLabels(selected) + ")"
+					}
+					ui.Text(c, lbl).FontSize(textXs).TextColor(chEmerald)
+				default:
+					d6Xs(c, p, T("settings.google.notConnected", "Connect your personal @gmail.com services (no enterprise Google Workspace required). Choose a mode and select only the services you want below."))
 				}
 			})
 			ui.Row(c).Gap(6).Shrink(0).Wrap().Children(func() {
 				askStyle := btnPrimary
-				if g.status.Connected && !g.status.NeedsReauth {
+				if (mode == "oauth" && g.status.Connected && !g.status.NeedsReauth) || (mode == "browser" && g.status.BrowserSignedIn && len(selected) > 0) {
 					askStyle = btnOutline
 				}
 				if d6SmButton(c.Key("gws-ask-alma"), p, askStyle, T("settings.google.askAlmaBtn", "Ask Alma to Set Up"), false).Clicked() {
@@ -383,43 +472,37 @@ func (a *App) chGoogle(c *ui.Context, p *theme.Palette, st *chState) {
 					a.chGoogleRefresh(g)
 				}
 				if g.status.Connected {
-					if d6SmButton(c.Key("gws-disconnect"), p, btnOutline, T("settings.google.disconnect", "Disconnect"), g.busy).Clicked() {
+					if d6SmButton(c.Key("gws-disconnect"), p, btnOutline, T("settings.google.disconnect", "Disconnect OAuth"), g.busy).Clicked() {
 						a.chGoogleDisconnect(g)
 					}
 				}
 			})
 		})
 
-		// Preflight setup checklist
-		ui.Column(c.Key("gws-preflight")).Margin(10, 0, 0, 0).Gap(5).Padding(10, 12).Radius(radiusMd).
+		// Mode selector bar: Browser Sign-in (Zero Setup) vs Personal OAuth API (Free @gmail.com)
+		ui.Column(c.Key("gws-mode-box")).Margin(10, 0, 0, 0).Gap(6).Padding(10, 12).Radius(radiusMd).
 			Border(1, p.Border).Background(p.Muted.Alpha(.35)).Children(func() {
-			d6Sm(c, p, T("settings.google.setupCheckHeading", "Google Workspace Setup Guide"))
-			// 1. Selected services
-			if len(selected) > 0 {
-				ui.Text(c, "✓ "+T("settings.google.checkServicesOk", "Selected services: {{services}}", "services", gwsJoinServiceLabels(selected))).
-					FontSize(textXs).TextColor(chEmerald)
+			d6Sm(c, p, T("settings.google.modeHeading", "Connection Mode (Free Personal @gmail.com Supported)"))
+			ui.Row(c).Gap(8).Wrap().Children(func() {
+				brStyle := btnOutline
+				if mode == "browser" {
+					brStyle = btnPrimary
+				}
+				if d6SmButton(c.Key("gws-mode-browser"), p, brStyle, T("settings.google.modeBrowserBtn", "1. Browser Sign-in (Zero Setup)"), g.busy).Clicked() && mode != "browser" {
+					a.chGoogleSetMode(g, "browser", nil, T("settings.google.msgModeBrowser", "Switched to Browser Sign-in mode (zero Google Cloud setup)."))
+				}
+				oaStyle := btnOutline
+				if mode == "oauth" {
+					oaStyle = btnPrimary
+				}
+				if d6SmButton(c.Key("gws-mode-oauth"), p, oaStyle, T("settings.google.modeOAuthBtn", "2. Personal Google OAuth API (Free, Full Read/Write)"), g.busy).Clicked() && mode != "oauth" {
+					a.chGoogleSetMode(g, "oauth", nil, T("settings.google.msgModeOAuth", "Switched to Personal Google OAuth API mode (works with free @gmail.com — no enterprise Workspace needed)."))
+				}
+			})
+			if mode == "browser" {
+				d6Xs(c, p, T("settings.google.modeBrowserHint", "Easiest: sign in once inside Alma's built-in browser. Great for searching/reading Google Drive, Gmail, and Calendar. For heavy online editing of Google Docs/Sheets or Linux headless VPS, switch to Mode 2 (Personal OAuth API)."))
 			} else {
-				ui.Text(c, "! "+T("settings.google.checkServicesMissing", "No Google services selected yet — toggle only the services you want to connect below.")).
-					FontSize(textXs).TextColor(p.Destructive)
-			}
-			// 2. OAuth credentials
-			if g.status.Configured {
-				ui.Text(c, "✓ "+T("settings.google.checkCredsOk", "OAuth2 Client credentials configured")).
-					FontSize(textXs).TextColor(chEmerald)
-			} else {
-				ui.Text(c, "! "+T("settings.google.checkCredsMissing", "OAuth2 credentials not set yet — click \"Ask Alma to Set Up\" for guided installation, or paste client_secret.json below.")).
-					FontSize(textXs).TextColor(p.Destructive)
-			}
-			// 3. Account authorization
-			if g.status.Connected && !g.status.NeedsReauth {
-				ui.Text(c, "✓ "+T("settings.google.checkAuthOk", "Account authorized and synced with selected services")).
-					FontSize(textXs).TextColor(chEmerald)
-			} else if g.status.Connected && g.status.NeedsReauth {
-				ui.Text(c, "! "+T("settings.google.checkAuthReauth", "Selected services changed — click \"Update Authorization\" below to apply new permissions.")).
-					FontSize(textXs).TextColor(p.Destructive)
-			} else {
-				ui.Text(c, "! "+T("settings.google.checkAuthMissing", "Google account not authorized yet — connect after selecting services and saving credentials.")).
-					FontSize(textXs).TextColor(p.MutedForeground)
+				d6Xs(c, p, T("settings.google.modeOAuthHint", "Best for direct online editing of Google Docs/Sheets, fast Gmail/Calendar API, and Linux headless VPS. Works with any free personal @gmail.com account (no credit card or paid Google Workspace needed)."))
 			}
 		})
 
@@ -432,22 +515,26 @@ func (a *App) chGoogle(c *ui.Context, p *theme.Palette, st *chState) {
 		}
 	})
 
-	// Card 2: Choose Individual Google Services to Connect
+	// Card 2: Choose Individual Google Services (Applies to BOTH modes)
 	sCard(c.Key("gws-services"), p, func() {
 		ui.Column(c).Gap(6).Children(func() {
 			d6H3(c, p, T("settings.google.servicesHeading", "Choose Services to Connect"))
-			d6Xs(c, p, T("settings.google.servicesHint", "Only connect the Google services you actually need. Unselected services will not be requested during OAuth and cannot be called by API."))
+			d6Xs(c, p, T("settings.google.servicesHint", "Only enable the personal Google services you want your assistant to access. Unselected services will not be requested or used."))
 			for _, svc := range gwsServiceCatalog {
 				id := svc.id
 				checked := g.selected[id]
 				granted := g.hasGranted(id)
 				title := T(svc.labelKey, svc.labelDefault)
-				if granted && checked {
-					title += "  ·  " + T("settings.google.svcStatusAuthorized", "Authorized")
-				} else if checked && g.status.Connected && !granted {
-					title += "  ·  " + T("settings.google.svcStatusPendingAuth", "Pending re-auth")
-				} else if !checked && granted {
-					title += "  ·  " + T("settings.google.svcStatusWillRemove", "Will remove on re-auth")
+				if mode == "oauth" {
+					if granted && checked {
+						title += "  ·  " + T("settings.google.svcStatusAuthorized", "Authorized")
+					} else if checked && g.status.Connected && !granted {
+						title += "  ·  " + T("settings.google.svcStatusPendingAuth", "Pending re-auth")
+					} else if !checked && granted {
+						title += "  ·  " + T("settings.google.svcStatusWillRemove", "Will remove on re-auth")
+					}
+				} else if checked && g.status.BrowserSignedIn {
+					title += "  ·  " + T("settings.google.svcStatusBrowserReady", "Browser ready")
 				}
 				desc := T(svc.descKey, svc.descDefault)
 				if d6SwitchRow(c.Key("gws-svc-"+id), p, title, desc, checked) {
@@ -457,11 +544,72 @@ func (a *App) chGoogle(c *ui.Context, p *theme.Palette, st *chState) {
 		})
 	})
 
-	// Card 3: OAuth2 Client Credentials + JSON Quick Import
+	// Mode 1: Zero-Setup Personal Browser Sign-in
+	if mode == "browser" {
+		sCard(c.Key("gws-browser-mode"), p, func() {
+			ui.Column(c).Gap(8).Children(func() {
+				d6H3(c, p, T("settings.google.browserHeading", "Personal Google Browser Sign-in (Zero Setup)"))
+				d6Xs(c, p, T("settings.google.browserDesc", "Click below to sign in with your personal @gmail.com account inside Alma's browser window. Close the window after signing in — your session cookies sync automatically to Alma's In-App Browser."))
+
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+					if d6SmButton(c.Key("gws-browser-signin"), p, btnPrimary, T("settings.google.browserSignInBtn", "Sign in with Personal Google Account"), g.busy).Clicked() {
+						a.chGoogleOpenBrowserSignIn(g, "")
+					}
+					if g.status.BrowserSignedIn {
+						if d6SmButton(c.Key("gws-browser-clear"), p, btnOutline, T("settings.google.browserClearBtn", "Mark Not Signed In"), g.busy).Clicked() {
+							f := false
+							a.chGoogleSetMode(g, "browser", &f, T("settings.google.msgBrowserCleared", "Marked browser session as not signed in."))
+						}
+					} else {
+						if d6SmButton(c.Key("gws-browser-mark"), p, btnOutline, T("settings.google.browserMarkReadyBtn", "Already Signed In"), g.busy).Clicked() {
+							t := true
+							a.chGoogleSetMode(g, "browser", &t, T("settings.google.msgBrowserSynced", "Personal Google browser session marked ready."))
+						}
+					}
+				})
+
+				// Quick-open buttons for selected services
+				if len(selected) > 0 {
+					ui.Column(c).Margin(4, 0, 0, 0).Gap(4).Children(func() {
+						d6Xs(c, p, T("settings.google.browserQuickOpen", "Or open a specific service directly in Alma's browser to verify login:"))
+						ui.Row(c).Gap(6).Wrap().Children(func() {
+							for _, svc := range gwsServiceCatalog {
+								if !g.selected[svc.id] {
+									continue
+								}
+								s := svc
+								if d6SmButton(c.Key("gws-open-"+s.id), p, btnOutline, T(s.labelKey, s.labelDefault), g.busy).Clicked() {
+									a.chGoogleOpenBrowserSignIn(g, s.webURL)
+								}
+							}
+						})
+					})
+				}
+
+				ui.Column(c).Margin(4, 0, 0, 0).Gap(3).Padding(8, 10).Radius(radiusMd).
+					Border(1, p.Border).Background(p.Muted.Alpha(.25)).Children(func() {
+					d6Xs(c, p, T("settings.google.browserCapTitle", "What works in Browser Mode vs Personal OAuth API:"))
+					d6Xs(c, p, T("settings.google.browserCapGood", "• Great in Browser Mode: searching & listing Google Drive, exporting/reading Docs & Sheets, checking Gmail & Calendar."))
+					d6Xs(c, p, T("settings.google.browserCapLimit", "• Direct online editing of Google Docs / Google Sheets: Browser Mode can only do light canvas clicks or download-edit-reupload. For fast, accurate cell/document editing (or Linux headless VPS), switch to Mode 2 (Personal OAuth API)."))
+				})
+			})
+		})
+		return
+	}
+
+	// Mode 2: Free Personal @gmail.com OAuth API
 	sCard(c.Key("gws-oauth-config"), p, func() {
 		ui.Column(c).Gap(8).Children(func() {
-			d6H3(c, p, T("settings.google.oauthHeading", "OAuth2 Credentials"))
-			d6Xs(c, p, T("settings.google.oauthHint", "Create a Desktop or Web OAuth client in Google Cloud Console (or click \"Ask Alma to Set Up\" above), then paste the downloaded client_secret.json or fill in the fields below."))
+			d6H3(c, p, T("settings.google.oauthHeading", "Personal Google OAuth2 Credentials (Free @gmail.com)"))
+
+			// Personal account checklist (so users never get stuck on Enterprise/Internal!)
+			ui.Column(c.Key("gws-personal-guide")).Gap(3).Padding(10, 12).Radius(radiusMd).
+				Border(1, p.Border).Background(p.Muted.Alpha(.35)).Children(func() {
+				d6Sm(c, p, T("settings.google.personalGuideTitle", "Personal @gmail.com Setup Tips (No Enterprise Workspace Needed)"))
+				d6Xs(c, p, T("settings.google.personalGuideStep1", "1. Free Google Cloud Console project — no credit card or Workspace subscription required."))
+				d6Xs(c, p, T("settings.google.personalGuideStep2", "2. On OAuth Consent Screen, pick \"External\" (NOT \"Internal\", which is enterprise-only), then add your own @gmail.com under \"Test users\"."))
+				d6Xs(c, p, T("settings.google.personalGuideStep3", "3. Create a Desktop or Web OAuth Client ID, download client_secret_*.json, and paste it below (or click \"Ask Alma to Set Up\")."))
+			})
 
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				g3ShellInput(c.Key("gws-json-paste"), p, &g.jsonPaste, T("settings.google.jsonPastePlaceholder", "Paste downloaded client_secret_*.json here for one-click import")).Grow(1).MinWidth(200)
@@ -485,10 +633,10 @@ func (a *App) chGoogle(c *ui.Context, p *theme.Palette, st *chState) {
 		})
 	})
 
-	// Card 4: Connect Selected Services & Headless VPS Manual Code Exchange
+	// Card 4: Authorize Personal Account & Headless VPS Manual Code Exchange
 	sCard(c.Key("gws-auth"), p, func() {
 		ui.Column(c).Gap(8).Children(func() {
-			d6H3(c, p, T("settings.google.authorizeHeading", "Authorize Account"))
+			d6H3(c, p, T("settings.google.authorizeHeading", "Authorize Personal Google Account"))
 			d6Xs(c, p, T("settings.google.authorizeHint", "On desktop, clicking Connect opens your browser and requests only your selected services. On a headless Linux VPS, open the generated URL on any device and paste the final redirected URL or code below."))
 
 			connectLabel := T("settings.google.connectBtn", "Connect Selected Services")

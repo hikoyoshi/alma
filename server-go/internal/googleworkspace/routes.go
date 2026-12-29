@@ -78,6 +78,23 @@ func Register(r *router.Registry, svc *Service) {
 		return nil
 	})
 
+	r.Handle(http.MethodPost, "/api/google-workspace/mode", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+		var in struct {
+			AuthMode        string `json:"authMode"`
+			BrowserSignedIn *bool  `json:"browserSignedIn"`
+		}
+		if err := json.Unmarshal(body, &in); err != nil {
+			httpx.Error(w, req, http.StatusBadRequest, "invalid json")
+			return nil
+		}
+		st, err := svc.SaveAuthMode(in.AuthMode, in.BrowserSignedIn)
+		if err != nil {
+			return writeErr(w, req, err)
+		}
+		httpx.JSON(w, req, http.StatusOK, st)
+		return nil
+	})
+
 	r.Handle(http.MethodPost, "/api/google-workspace/import-json", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
 			RawJSON     string   `json:"rawJson"`
@@ -132,7 +149,7 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
-		fmt.Fprintf(w, "<!doctype html><html><body style='font-family:system-ui;padding:32px'><h2>Google Workspace Connected</h2><p>Signed in as <strong>%s</strong>. You may close this tab and return to Alma.</p></body></html>", html.EscapeString(st.Email))
+		fmt.Fprintf(w, "<!doctype html><html><body style='font-family:system-ui;padding:32px'><h2>Personal Google Account Connected</h2><p>Signed in as <strong>%s</strong>. You may close this tab and return to Alma.</p></body></html>", html.EscapeString(st.Email))
 		return nil
 	})
 

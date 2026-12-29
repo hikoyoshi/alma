@@ -58,12 +58,23 @@ async function main() {
   const [group, cmd, arg1] = pos;
 
   if (!group || group === 'help') {
-    console.log('Usage: node gws.mjs <status|services|import-json|config|auth-start|gmail|drive|docs|sheets|calendar> <command> [args] [--flags]');
+    console.log('Usage: node gws.mjs <status|mode|services|import-json|config|auth-start|gmail|drive|docs|sheets|calendar> <command> [args] [--flags]');
     return;
   }
 
   if (group === 'status') {
     console.log(JSON.stringify(await api('GET', '/api/google-workspace/status'), null, 2));
+    return;
+  }
+
+  if (group === 'mode') {
+    // e.g. node gws.mjs mode browser --signed-in true   OR   node gws.mjs mode oauth
+    const body = {};
+    if (cmd) body.authMode = cmd;
+    if (flags['signed-in'] !== undefined) {
+      body.browserSignedIn = flags['signed-in'] === 'true' || flags['signed-in'] === '1';
+    }
+    console.log(JSON.stringify(await api('POST', '/api/google-workspace/mode', body), null, 2));
     return;
   }
 

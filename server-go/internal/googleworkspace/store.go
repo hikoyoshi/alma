@@ -21,8 +21,10 @@ var DefaultScopes = []string{
 	"https://www.googleapis.com/auth/userinfo.email",
 }
 
-// Config holds the Google OAuth2 client settings persisted in DataDir.
+// Config holds the personal Google integration settings persisted in DataDir.
 type Config struct {
+	AuthMode           string   `json:"authMode,omitempty"` // "browser" (zero-setup personal browser login) | "oauth" (personal @gmail.com OAuth2 API)
+	BrowserSignedIn    bool     `json:"browserSignedIn,omitempty"`
 	ClientID           string   `json:"clientId"`
 	ClientSecret       string   `json:"clientSecret"`
 	RedirectURI        string   `json:"redirectUri,omitempty"`
@@ -50,6 +52,8 @@ type persistedState struct {
 // Status is the safe public status returned by GET /api/google-workspace/status.
 // It never exposes clientSecret, accessToken, or refreshToken.
 type Status struct {
+	AuthMode          string        `json:"authMode"` // "browser" | "oauth"
+	BrowserSignedIn   bool          `json:"browserSignedIn"`
 	Configured        bool          `json:"configured"`
 	Connected         bool          `json:"connected"`
 	Email             string        `json:"email,omitempty"`
@@ -271,6 +275,31 @@ func (s *Service) ImportClientSecretJSON(rawJSON, overrideRedirectURI string, se
 	return s.statusUnlocked(), nil
 }
 
+// SaveAuthMode switches between zero-setup personal browser login ("browser")
+// and personal Google OAuth2 API ("oauth"), optionally updating browserSignedIn.
+func (s *Service) SaveAuthMode(mode string, browserSignedIn *bool) (Status, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	m := strings.ToLower(strings.TrimSpace(mode))
+	switch m {
+	case "", "browser", "oauth":
+		if m != "" {
+			s.state.Config.AuthMode = m
+		}
+	default:
+		return Status{}, fmt.Errorf("invalid authMode %q (expected browser or oauth)", mode)
+	}
+	if browserSignedIn != nil {
+		s.state.Config.BrowserSignedIn = *browserSignedIn
+	}
+	s.state.LastError = ""
+	if err := s.saveLocked(); err != nil {
+		return Status{}, err
+	}
+	return s.statusUnlocked(), nil
+}
+
 // RequireService verifies that a specific Google service (gmail, drive, docs, sheets, calendar)
 // is enabled and authorized before executing API calls for that service.
 func (s *Service) RequireService(serviceID string) error {
@@ -296,7 +325,7 @@ func (s *Service) RequireService(serviceID string) error {
 		if !found {
 			return &APIError{
 				Status: http.StatusForbidden,
-				Body:   fmt.Sprintf("%s is not enabled in Settings → Channels → Google Workspace (select it and authorize to allow API access, or use browser fallback)", info.Label),
+				Body:   fmt.Sprintf("%s is not enabled in Settings → Channels → Google (select it first to allow access)", info.Label),
 			}
 		}
 	}
@@ -312,16 +341,30 @@ func (s *Service) RequireService(serviceID string) error {
 		if !found {
 			return &APIError{
 				Status: http.StatusForbidden,
-				Body:   fmt.Sprintf("%s has not been authorized yet — click Update Authorization in Settings → Channels → Google Workspace", info.Label),
+				Body:   fmt.Sprintf("%s has not been authorized yet — click Update Authorization in Settings → Channels → Google", info.Label),
 			}
 		}
 	}
 	return nil
 }
 
+func (s *Service) effectiveAuthModeLocked(configured, connected bool) string {
+	switch strings.ToLower(strings.TrimSpace(s.state.Config.AuthMode)) {
+	case "browser":
+		return "browser"
+	case "oauth":
+		return "oauth"
+	}
+	if connected || configured {
+		return "oauth"
+	}
+	return "browser"
+}
+
 func (s *Service) statusUnlocked() Status {
 	cfg := s.state.Config
 	tok := s.state.Token
+	configured := strings.TrimSpace(cfg.ClientID) != "" && strings.TrimSpace(cfg.ClientSecret) != ""
 	connected := s.isConnectedLocked()
 	enabled := s.enabledServicesLocked()
 	granted := s.grantedServicesLocked()
@@ -335,7 +378,9 @@ func (s *Service) statusUnlocked() Status {
 	needsReauth := connected && !sameStringSlice(enabled, granted)
 
 	st := Status{
-		Configured:        strings.TrimSpace(cfg.ClientID) != "" && strings.TrimSpace(cfg.ClientSecret) != "",
+		AuthMode:          s.effectiveAuthModeLocked(configured, connected),
+		BrowserSignedIn:   cfg.BrowserSignedIn,
+		Configured:        configured,
 		Connected:         connected,
 		Email:             tok.Email,
 		ClientID:          cfg.ClientID,

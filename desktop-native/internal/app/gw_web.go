@@ -65,3 +65,49 @@ func (a *App) gwOpenWebSearchGoogle() {
 func (a *App) gwOpenWebSearchXiaohongshu() {
 	a.gwOpenWebWindow("xiaohongshu", "WebSearch Debug - Xiaohongshu", "https://www.xiaohongshu.com/")
 }
+
+// gwOpenPersonalGoogleSignIn opens a native Alma browser window for personal
+// Google account login (Gmail, Drive, Docs, Sheets, Calendar). When the user
+// closes the window after signing in, all session cookies are synced into
+// Alma's In-App Browser (`alma-browser`) and tool cookie jar automatically.
+func (a *App) gwOpenPersonalGoogleSignIn(u string, onClosed func()) {
+	u = strings.TrimSpace(u)
+	if u == "" {
+		u = "https://accounts.google.com/"
+	}
+	const key = "google-personal"
+	if w := gwWebWins[key]; w != nil {
+		w.Focus()
+		return
+	}
+	if a.win == nil {
+		go openExternal(u)
+		return
+	}
+	go a.win.Update(func() {
+		if gwWebWins[key] != nil {
+			return
+		}
+		b := a.win.Bounds()
+		w := mygo.NewWindow(mygo.WindowOptions{
+			Title: "Google — Personal Account Sign-in",
+			URL:   u,
+			X:     b.X, Y: b.Y,
+			Width:  max(b.Width, 900),
+			Height: max(b.Height, 680),
+		})
+		gwWebWins[key] = w
+		w.OnClosed(func() {
+			a.update(func() {
+				if gwWebWins[key] == w {
+					delete(gwWebWins, key)
+				}
+				// Sync Google cookies into Alma's In-App Browser and tool jar.
+				a.brCkSyncOnClose(key)
+				if onClosed != nil {
+					onClosed()
+				}
+			})
+		})
+	})
+}
