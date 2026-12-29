@@ -30,6 +30,7 @@ const (
 
 type pendingAuth struct {
 	RedirectURI string
+	Scopes      []string
 	CreatedAt   time.Time
 }
 
@@ -134,13 +135,30 @@ func (s *Service) calendarBase() string {
 	return defaultCalendarBase
 }
 
-// StartAuth generates a Google OAuth2 authorization URL and registers a short-lived state token.
+// StartAuth generates a Google OAuth2 authorization URL using currently selected services/scopes.
 func (s *Service) StartAuth(overrideRedirectURI string) (StartAuthResult, error) {
+	return s.StartAuthWithServices(overrideRedirectURI, nil)
+}
+
+// StartAuthWithServices generates a Google OAuth2 authorization URL scoped strictly
+// to the user's selected services (when services != nil, persists that selection first).
+func (s *Service) StartAuthWithServices(overrideRedirectURI string, services []string) (StartAuthResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadLocked()
 	if strings.TrimSpace(s.state.Config.ClientID) == "" || strings.TrimSpace(s.state.Config.ClientSecret) == "" {
 		return StartAuthResult{}, errors.New("Google OAuth Client ID and Client Secret must be configured first")
+	}
+	if services != nil {
+		norm := NormalizeServices(services)
+		s.state.Config.Services = norm
+		s.state.Config.ServicesConfigured = true
+		s.state.Config.Scopes = ScopesForServices(norm)
+		_ = s.saveLocked()
+	}
+	scopes := s.effectiveScopesLocked()
+	if len(scopes) == 0 {
+		return StartAuthResult{}, errors.New("please select at least one Google service (e.g. Gmail, Drive, Calendar) before connecting")
 	}
 	redir := s.effectiveRedirectURILocked(overrideRedirectURI)
 	buf := make([]byte, 16)
@@ -158,16 +176,23 @@ func (s *Service) StartAuth(overrideRedirectURI string) (StartAuthResult, error)
 			delete(s.pending, k)
 		}
 	}
-	s.pending[st] = pendingAuth{RedirectURI: redir, CreatedAt: now}
+	s.pending[st] = pendingAuth{
+		RedirectURI: redir,
+		Scopes:      append([]string(nil), scopes...),
+		CreatedAt:   now,
+	}
 
 	q := url.Values{}
 	q.Set("client_id", s.state.Config.ClientID)
 	q.Set("redirect_uri", redir)
 	q.Set("response_type", "code")
-	q.Set("scope", strings.Join(s.effectiveScopesLocked(), " "))
+	q.Set("scope", strings.Join(scopes, " "))
 	q.Set("access_type", "offline")
 	q.Set("prompt", "consent")
-	q.Set("include_granted_scopes", "true")
+	// Only merge previously granted scopes for legacy configs without explicit per-service selection.
+	if !s.state.Config.ServicesConfigured {
+		q.Set("include_granted_scopes", "true")
+	}
 	q.Set("state", st)
 
 	return StartAuthResult{
@@ -214,13 +239,18 @@ func (s *Service) ExchangeCode(ctx context.Context, codeOrURL, stateParam, overr
 	cid := strings.TrimSpace(s.state.Config.ClientID)
 	sec := strings.TrimSpace(s.state.Config.ClientSecret)
 	redir := s.effectiveRedirectURILocked(overrideRedirectURI)
+	var requestedScopes []string
 	if stateParam != "" && s.pending != nil {
 		if p, ok := s.pending[stateParam]; ok {
 			if p.RedirectURI != "" {
 				redir = p.RedirectURI
 			}
+			requestedScopes = p.Scopes
 			delete(s.pending, stateParam)
 		}
+	}
+	if len(requestedScopes) == 0 {
+		requestedScopes = s.effectiveScopesLocked()
 	}
 	s.mu.Unlock()
 
@@ -258,6 +288,11 @@ func (s *Service) ExchangeCode(ctx context.Context, codeOrURL, stateParam, overr
 	}
 	if email != "" {
 		s.state.Token.Email = email
+	}
+	if fields := strings.Fields(tokResp.Scope); len(fields) > 0 {
+		s.state.Token.GrantedScopes = fields
+	} else if len(requestedScopes) > 0 {
+		s.state.Token.GrantedScopes = requestedScopes
 	}
 	s.state.LastError = ""
 	if err := s.saveLocked(); err != nil {
@@ -322,6 +357,9 @@ func (s *Service) AccessToken(ctx context.Context) (string, error) {
 	if tokResp.ExpiresIn > 0 {
 		s.state.Token.ExpiryUnix = time.Now().Add(time.Duration(tokResp.ExpiresIn) * time.Second).Unix()
 	}
+	if fields := strings.Fields(tokResp.Scope); len(fields) > 0 {
+		s.state.Token.GrantedScopes = fields
+	}
 	s.state.LastError = ""
 	_ = s.saveLocked()
 	return s.state.Token.AccessToken, nil
@@ -332,6 +370,7 @@ type oauthTokenResponse struct {
 	RefreshToken string `json:"refresh_token"`
 	TokenType    string `json:"token_type"`
 	ExpiresIn    int64  `json:"expires_in"`
+	Scope        string `json:"scope"`
 	Error        string `json:"error"`
 	ErrorDesc    string `json:"error_description"`
 }

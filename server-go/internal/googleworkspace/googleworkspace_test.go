@@ -283,3 +283,97 @@ func TestWorkspaceAPIs(t *testing.T) {
 		t.Fatalf("CalendarCreateEvent failed: %v", err)
 	}
 }
+
+func TestSelectiveServicesAndJSONImport(t *testing.T) {
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/token":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"access_token":  "tok-selective",
+				"refresh_token": "ref-selective",
+				"token_type":    "Bearer",
+				"expires_in":    3600,
+				"scope":         "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/userinfo.email",
+			})
+		case "/userinfo":
+			_ = json.NewEncoder(w).Encode(map[string]any{"email": "user@example.com"})
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer mock.Close()
+
+	svc := &Service{
+		DataDir:     t.TempDir(),
+		PublicPort:  23001,
+		AuthURL:     mock.URL + "/auth",
+		TokenURL:    mock.URL + "/token",
+		UserInfoURL: mock.URL + "/userinfo",
+	}
+
+	// Fresh install must NOT pre-select all Google services.
+	initial := svc.Status()
+	if len(initial.EnabledServices) != 0 {
+		t.Fatalf("expected empty enabledServices on fresh install, got %v", initial.EnabledServices)
+	}
+
+	// One-click import of downloaded Google Cloud client_secret_*.json (installed format).
+	rawJSON := `{"installed":{"client_id":"cid-json","client_secret":"csec-json","redirect_uris":["http://localhost"]}}`
+	st, err := svc.ImportClientSecretJSON(rawJSON, "", []string{"calendar", "gmail"})
+	if err != nil {
+		t.Fatalf("ImportClientSecretJSON failed: %v", err)
+	}
+	if !st.Configured || st.ClientID != "cid-json" || !sameStringSlice(st.EnabledServices, []string{"gmail", "calendar"}) {
+		t.Fatalf("unexpected status after import: %+v", st)
+	}
+
+	// Empty service selection must be rejected before starting OAuth.
+	if _, err := svc.StartAuthWithServices("", []string{}); err == nil {
+		t.Fatalf("expected error when starting OAuth with 0 services selected")
+	}
+
+	// Start OAuth for ONLY gmail + calendar; must NOT include drive/docs/sheets scopes or include_granted_scopes.
+	start, err := svc.StartAuthWithServices("", []string{"gmail", "calendar"})
+	if err != nil {
+		t.Fatalf("StartAuthWithServices failed: %v", err)
+	}
+	if !strings.Contains(start.AuthURL, "gmail.modify") || !strings.Contains(start.AuthURL, "calendar") {
+		t.Fatalf("expected gmail + calendar scopes in AuthURL, got %s", start.AuthURL)
+	}
+	if strings.Contains(start.AuthURL, "drive") || strings.Contains(start.AuthURL, "spreadsheets") || strings.Contains(start.AuthURL, "documents") {
+		t.Fatalf("unselected service scopes leaked into AuthURL: %s", start.AuthURL)
+	}
+	if strings.Contains(start.AuthURL, "include_granted_scopes") {
+		t.Fatalf("include_granted_scopes should not be sent when services are explicitly chosen: %s", start.AuthURL)
+	}
+
+	// Complete token exchange and verify GrantedServices & RequireService enforcement.
+	st, err = svc.ExchangeCode(context.Background(), "code-ok", start.State, "")
+	if err != nil {
+		t.Fatalf("ExchangeCode failed: %v", err)
+	}
+	if !st.Connected || st.NeedsReauth || !sameStringSlice(st.GrantedServices, []string{"gmail", "calendar"}) {
+		t.Fatalf("unexpected connected status: %+v", st)
+	}
+	if err := svc.RequireService("gmail"); err != nil {
+		t.Fatalf("expected gmail allowed, got %v", err)
+	}
+	if err := svc.RequireService("calendar"); err != nil {
+		t.Fatalf("expected calendar allowed, got %v", err)
+	}
+	if err := svc.RequireService("drive"); err == nil {
+		t.Fatalf("expected drive to be blocked when not enabled")
+	}
+
+	// Toggling Drive on after connecting should set NeedsReauth=true and keep Drive blocked until re-authorized.
+	st2, err := svc.SaveServices([]string{"gmail", "drive", "calendar"})
+	if err != nil {
+		t.Fatalf("SaveServices failed: %v", err)
+	}
+	if !st2.NeedsReauth {
+		t.Fatalf("expected NeedsReauth=true after enabling new service")
+	}
+	if err := svc.RequireService("drive"); err == nil {
+		t.Fatalf("expected drive to remain blocked until re-authorized")
+	}
+}

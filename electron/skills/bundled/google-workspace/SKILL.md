@@ -12,16 +12,48 @@ description-zh: "透過 OAuth2 API 或瀏覽器自動化備援，整合管理 Gm
 
 This skill gives the personal assistant unified access to **Gmail**, **Google Drive**, **Google Docs**, **Google Sheets**, and **Google Calendar** through the local Alma server (`/api/google-workspace/*`), plus local document processing (`PDF`, `DOCX`, `XLSX`, `Markdown`).
 
-## 1. Check connection first
+## 1. Check connection & enabled services first
 
 ```bash
 node scripts/gws.mjs status
 ```
 
-- If `connected: true`, use `scripts/gws.mjs` directly (fast, reliable, works on Linux headless VPS).
-- If `connected: false` (or an operation requires a Google web surface not covered by REST API, such as Google Forms or Drive sharing settings):
-  - **Fallback automatically** to the `google-drive` skill (`alma iab`) or `browser` skill (In-App Browser / Playwright).
-  - Or guide the user to connect once in **Settings → Channels → Google** (supports both Desktop callback and headless VPS manual code paste).
+Inspect `configured`, `connected`, `enabledServices`, `grantedServices`, `needsReauth`, and `redirectUri`:
+- Only services listed in `enabledServices` & `grantedServices` are enabled via OAuth API (`gmail`, `drive`, `docs`, `sheets`, `calendar`). **Never enable or authorize services the user did not choose.**
+- If `connected: true` and the target service is in `grantedServices`, use `scripts/gws.mjs` directly (fast, reliable, works on Linux headless VPS).
+- If `connected: false` or the specific service is not enabled/authorized (or an operation requires a Google web surface not covered by REST API, such as Google Forms or Drive sharing settings):
+  - **Fallback automatically** to the `google-drive` skill (`alma iab`) or `browser` skill (In-App Browser / Playwright), OR offer to enable just that service.
+
+## 1b. Guided Installation / Alma-Assisted Setup
+
+When the user clicks **Ask Alma to Set Up** in **Settings → Channels → Google** or asks you to install/configure Google Workspace:
+
+1. **Confirm which services the user wants** (never connect all 5 by default!):
+   - Available IDs: `gmail`, `drive`, `docs`, `sheets`, `calendar`.
+   - Save only the chosen services:
+     ```bash
+     node scripts/gws.mjs services gmail,calendar
+     ```
+2. **Choose the easiest setup path with the user**:
+   - **Option A — OAuth2 API (recommended for daily use & headless VPS)**:
+     - Enable **only** the Google Cloud APIs matching the user's selected services:
+       - `gmail` → `gmail.googleapis.com`
+       - `drive` → `drive.googleapis.com`
+       - `docs` → `docs.googleapis.com`
+       - `sheets` → `sheets.googleapis.com`
+       - `calendar` → `calendar-json.googleapis.com`
+     - If `gcloudInstalled: true` and signed in, you can enable only those APIs with `gcloud services enable <apis>`. Otherwise use the browser tool (`alma iab` / Playwright) or clear step-by-step instructions to open Google Cloud Console → **APIs & Services → Library** and **Credentials → Create OAuth Client ID (Desktop app or Web application)** with the exact `redirectUri` from `status`.
+     - Once the user downloads `client_secret_*.json` (often in `~/Downloads`), import it directly without manual copy-paste:
+       ```bash
+       node scripts/gws.mjs import-json ~/Downloads/client_secret_xxx.json
+       ```
+     - Trigger the OAuth flow scoped strictly to the selected services:
+       ```bash
+       node scripts/gws.mjs auth-start
+       ```
+       Open the returned `authUrl` in the browser (or give it to the user on headless VPS to approve and paste back the callback URL).
+   - **Option B — Zero-OAuth Browser Mode**:
+     - If the user prefers not to set up Google Cloud OAuth, open the desired service (`mail.google.com`, `drive.google.com`, `calendar.google.com`) in Alma's browser so they can sign in once, and automate directly.
 
 ## 2. Gmail Commands
 

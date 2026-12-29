@@ -58,12 +58,59 @@ async function main() {
   const [group, cmd, arg1] = pos;
 
   if (!group || group === 'help') {
-    console.log('Usage: node gws.mjs <status|gmail|drive|docs|sheets|calendar> <command> [args] [--flags]');
+    console.log('Usage: node gws.mjs <status|services|import-json|config|auth-start|gmail|drive|docs|sheets|calendar> <command> [args] [--flags]');
     return;
   }
 
   if (group === 'status') {
     console.log(JSON.stringify(await api('GET', '/api/google-workspace/status'), null, 2));
+    return;
+  }
+
+  if (group === 'services') {
+    // e.g. node gws.mjs services gmail,calendar   OR   node gws.mjs services --set gmail,drive
+    const raw = flags.set ?? cmd ?? '';
+    const list = String(raw)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    console.log(JSON.stringify(await api('POST', '/api/google-workspace/services', { services: list }), null, 2));
+    return;
+  }
+
+  if (group === 'import-json') {
+    const filePath = cmd || flags.file;
+    if (!filePath) throw new Error('Path to client_secret_*.json is required');
+    const rawJson = fs.readFileSync(filePath, 'utf8');
+    const body = { rawJson };
+    if (flags.redirect) body.redirectUri = flags.redirect;
+    if (flags.services) {
+      body.services = flags.services.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+    console.log(JSON.stringify(await api('POST', '/api/google-workspace/import-json', body), null, 2));
+    return;
+  }
+
+  if (group === 'config') {
+    const body = {};
+    if (flags['client-id']) body.clientId = flags['client-id'];
+    if (flags['client-secret']) body.clientSecret = flags['client-secret'];
+    if (flags.redirect) body.redirectUri = flags.redirect;
+    if (flags.services) {
+      body.services = flags.services.split(',').map((s) => s.trim()).filter(Boolean);
+      body.servicesConfigured = true;
+    }
+    console.log(JSON.stringify(await api('POST', '/api/google-workspace/config', body), null, 2));
+    return;
+  }
+
+  if (group === 'auth-start') {
+    const body = {};
+    if (flags.redirect) body.redirectUri = flags.redirect;
+    if (flags.services) {
+      body.services = flags.services.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+    console.log(JSON.stringify(await api('POST', '/api/google-workspace/auth/start', body), null, 2));
     return;
   }
 

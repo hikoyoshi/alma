@@ -2,6 +2,8 @@ package googleworkspace
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,19 +23,22 @@ var DefaultScopes = []string{
 
 // Config holds the Google OAuth2 client settings persisted in DataDir.
 type Config struct {
-	ClientID     string   `json:"clientId"`
-	ClientSecret string   `json:"clientSecret"`
-	RedirectURI  string   `json:"redirectUri,omitempty"`
-	Scopes       []string `json:"scopes,omitempty"`
+	ClientID           string   `json:"clientId"`
+	ClientSecret       string   `json:"clientSecret"`
+	RedirectURI        string   `json:"redirectUri,omitempty"`
+	Services           []string `json:"services,omitempty"`
+	ServicesConfigured bool     `json:"servicesConfigured,omitempty"`
+	Scopes             []string `json:"scopes,omitempty"`
 }
 
 // Token holds the OAuth2 credentials for the signed-in Google account.
 type Token struct {
-	AccessToken  string `json:"accessToken,omitempty"`
-	RefreshToken string `json:"refreshToken,omitempty"`
-	TokenType    string `json:"tokenType,omitempty"`
-	ExpiryUnix   int64  `json:"expiryUnix,omitempty"`
-	Email        string `json:"email,omitempty"`
+	AccessToken   string   `json:"accessToken,omitempty"`
+	RefreshToken  string   `json:"refreshToken,omitempty"`
+	TokenType     string   `json:"tokenType,omitempty"`
+	ExpiryUnix    int64    `json:"expiryUnix,omitempty"`
+	Email         string   `json:"email,omitempty"`
+	GrantedScopes []string `json:"grantedScopes,omitempty"`
 }
 
 type persistedState struct {
@@ -45,15 +50,20 @@ type persistedState struct {
 // Status is the safe public status returned by GET /api/google-workspace/status.
 // It never exposes clientSecret, accessToken, or refreshToken.
 type Status struct {
-	Configured      bool     `json:"configured"`
-	Connected       bool     `json:"connected"`
-	Email           string   `json:"email,omitempty"`
-	ClientID        string   `json:"clientId,omitempty"`
-	HasClientSecret bool     `json:"hasClientSecret"`
-	RedirectURI     string   `json:"redirectUri"`
-	Scopes          []string `json:"scopes"`
-	ExpiresAt       string   `json:"expiresAt,omitempty"`
-	LastError       string   `json:"lastError,omitempty"`
+	Configured        bool          `json:"configured"`
+	Connected         bool          `json:"connected"`
+	Email             string        `json:"email,omitempty"`
+	ClientID          string        `json:"clientId,omitempty"`
+	HasClientSecret   bool          `json:"hasClientSecret"`
+	RedirectURI       string        `json:"redirectUri"`
+	EnabledServices   []string      `json:"enabledServices"`
+	GrantedServices   []string      `json:"grantedServices"`
+	AvailableServices []ServiceInfo `json:"availableServices"`
+	NeedsReauth       bool          `json:"needsReauth"`
+	GcloudInstalled   bool          `json:"gcloudInstalled"`
+	Scopes            []string      `json:"scopes"`
+	ExpiresAt         string        `json:"expiresAt,omitempty"`
+	LastError         string        `json:"lastError,omitempty"`
 }
 
 func (s *Service) statePath() string {
@@ -95,10 +105,53 @@ func (s *Service) saveLocked() error {
 	return os.Rename(tmp, target)
 }
 
-func (s *Service) effectiveScopesLocked() []string {
+func (s *Service) isConnectedLocked() bool {
+	tok := s.state.Token
+	return strings.TrimSpace(tok.RefreshToken) != "" || (strings.TrimSpace(tok.AccessToken) != "" && tok.ExpiryUnix > time.Now().Unix())
+}
+
+func (s *Service) enabledServicesLocked() []string {
+	cfg := s.state.Config
+	if cfg.ServicesConfigured || len(cfg.Services) > 0 {
+		return NormalizeServices(cfg.Services)
+	}
+	if len(cfg.Scopes) > 0 {
+		return ServicesFromScopes(cfg.Scopes)
+	}
+	if s.isConnectedLocked() {
+		if len(s.state.Token.GrantedScopes) > 0 {
+			return ServicesFromScopes(s.state.Token.GrantedScopes)
+		}
+		return ServicesFromScopes(DefaultScopes)
+	}
+	// Fresh install: nothing pre-selected so the user explicitly chooses which services to link.
+	return []string{}
+}
+
+func (s *Service) grantedServicesLocked() []string {
+	if !s.isConnectedLocked() {
+		return []string{}
+	}
+	if len(s.state.Token.GrantedScopes) > 0 {
+		return ServicesFromScopes(s.state.Token.GrantedScopes)
+	}
+	if s.state.Config.ServicesConfigured || len(s.state.Config.Services) > 0 {
+		return NormalizeServices(s.state.Config.Services)
+	}
 	if len(s.state.Config.Scopes) > 0 {
-		out := make([]string, 0, len(s.state.Config.Scopes))
-		for _, sc := range s.state.Config.Scopes {
+		return ServicesFromScopes(s.state.Config.Scopes)
+	}
+	return ServicesFromScopes(DefaultScopes)
+}
+
+func (s *Service) effectiveScopesLocked() []string {
+	cfg := s.state.Config
+	if cfg.ServicesConfigured || len(cfg.Services) > 0 {
+		return ScopesForServices(cfg.Services)
+	}
+	if len(cfg.Scopes) > 0 {
+		out := make([]string, 0, len(cfg.Scopes))
+		for _, sc := range cfg.Scopes {
 			if t := strings.TrimSpace(sc); t != "" {
 				out = append(out, t)
 			}
@@ -138,22 +191,7 @@ func (s *Service) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadLocked()
-	cfg := s.state.Config
-	tok := s.state.Token
-	st := Status{
-		Configured:      strings.TrimSpace(cfg.ClientID) != "" && strings.TrimSpace(cfg.ClientSecret) != "",
-		Connected:       strings.TrimSpace(tok.RefreshToken) != "" || (strings.TrimSpace(tok.AccessToken) != "" && tok.ExpiryUnix > time.Now().Unix()),
-		Email:           tok.Email,
-		ClientID:        cfg.ClientID,
-		HasClientSecret: strings.TrimSpace(cfg.ClientSecret) != "",
-		RedirectURI:     s.effectiveRedirectURILocked(""),
-		Scopes:          s.effectiveScopesLocked(),
-		LastError:       s.state.LastError,
-	}
-	if tok.ExpiryUnix > 0 {
-		st.ExpiresAt = time.Unix(tok.ExpiryUnix, 0).UTC().Format(time.RFC3339)
-	}
-	return st
+	return s.statusUnlocked()
 }
 
 // SaveConfig updates OAuth2 client settings. Empty clientSecret keeps the saved secret.
@@ -168,7 +206,11 @@ func (s *Service) SaveConfig(in Config) (Status, error) {
 		s.state.Config.ClientSecret = sec
 	}
 	s.state.Config.RedirectURI = strings.TrimSpace(in.RedirectURI)
-	if len(in.Scopes) > 0 {
+	if in.ServicesConfigured || in.Services != nil {
+		s.state.Config.Services = NormalizeServices(in.Services)
+		s.state.Config.ServicesConfigured = true
+		s.state.Config.Scopes = ScopesForServices(s.state.Config.Services)
+	} else if len(in.Scopes) > 0 {
 		var clean []string
 		for _, sc := range in.Scopes {
 			if t := strings.TrimSpace(sc); t != "" {
@@ -184,18 +226,128 @@ func (s *Service) SaveConfig(in Config) (Status, error) {
 	return s.statusUnlocked(), nil
 }
 
+// SaveServices updates which Google Workspace services are selected for connection.
+func (s *Service) SaveServices(services []string) (Status, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	norm := NormalizeServices(services)
+	s.state.Config.Services = norm
+	s.state.Config.ServicesConfigured = true
+	s.state.Config.Scopes = ScopesForServices(norm)
+	s.state.LastError = ""
+	if err := s.saveLocked(); err != nil {
+		return Status{}, err
+	}
+	return s.statusUnlocked(), nil
+}
+
+// ImportClientSecretJSON parses a Google Cloud OAuth client_secret_*.json payload and saves it.
+func (s *Service) ImportClientSecretJSON(rawJSON, overrideRedirectURI string, services []string) (Status, error) {
+	cid, sec, jsonRedir, err := ParseClientSecretJSON(rawJSON)
+	if err != nil {
+		return Status{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	s.state.Config.ClientID = cid
+	s.state.Config.ClientSecret = sec
+	if r := strings.TrimSpace(overrideRedirectURI); r != "" {
+		s.state.Config.RedirectURI = r
+	} else if jsonRedir != "" && strings.TrimSpace(s.state.Config.RedirectURI) == "" {
+		s.state.Config.RedirectURI = jsonRedir
+	}
+	if services != nil {
+		norm := NormalizeServices(services)
+		s.state.Config.Services = norm
+		s.state.Config.ServicesConfigured = true
+		s.state.Config.Scopes = ScopesForServices(norm)
+	}
+	s.state.LastError = ""
+	if err := s.saveLocked(); err != nil {
+		return Status{}, err
+	}
+	return s.statusUnlocked(), nil
+}
+
+// RequireService verifies that a specific Google service (gmail, drive, docs, sheets, calendar)
+// is enabled and authorized before executing API calls for that service.
+func (s *Service) RequireService(serviceID string) error {
+	id := strings.ToLower(strings.TrimSpace(serviceID))
+	info, ok := serviceInfoByID(id)
+	if !ok {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+
+	cfg := s.state.Config
+	if cfg.ServicesConfigured || len(cfg.Services) > 0 {
+		enabled := NormalizeServices(cfg.Services)
+		found := false
+		for _, e := range enabled {
+			if e == id {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return &APIError{
+				Status: http.StatusForbidden,
+				Body:   fmt.Sprintf("%s is not enabled in Settings → Channels → Google Workspace (select it and authorize to allow API access, or use browser fallback)", info.Label),
+			}
+		}
+	}
+	if len(s.state.Token.GrantedScopes) > 0 {
+		granted := ServicesFromScopes(s.state.Token.GrantedScopes)
+		found := false
+		for _, g := range granted {
+			if g == id {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return &APIError{
+				Status: http.StatusForbidden,
+				Body:   fmt.Sprintf("%s has not been authorized yet — click Update Authorization in Settings → Channels → Google Workspace", info.Label),
+			}
+		}
+	}
+	return nil
+}
+
 func (s *Service) statusUnlocked() Status {
 	cfg := s.state.Config
 	tok := s.state.Token
+	connected := s.isConnectedLocked()
+	enabled := s.enabledServicesLocked()
+	granted := s.grantedServicesLocked()
+	scopes := s.effectiveScopesLocked()
+	if scopes == nil {
+		scopes = []string{}
+	}
+	avail := make([]ServiceInfo, len(AllServices))
+	copy(avail, AllServices)
+
+	needsReauth := connected && !sameStringSlice(enabled, granted)
+
 	st := Status{
-		Configured:      strings.TrimSpace(cfg.ClientID) != "" && strings.TrimSpace(cfg.ClientSecret) != "",
-		Connected:       strings.TrimSpace(tok.RefreshToken) != "" || (strings.TrimSpace(tok.AccessToken) != "" && tok.ExpiryUnix > time.Now().Unix()),
-		Email:           tok.Email,
-		ClientID:        cfg.ClientID,
-		HasClientSecret: strings.TrimSpace(cfg.ClientSecret) != "",
-		RedirectURI:     s.effectiveRedirectURILocked(""),
-		Scopes:          s.effectiveScopesLocked(),
-		LastError:       s.state.LastError,
+		Configured:        strings.TrimSpace(cfg.ClientID) != "" && strings.TrimSpace(cfg.ClientSecret) != "",
+		Connected:         connected,
+		Email:             tok.Email,
+		ClientID:          cfg.ClientID,
+		HasClientSecret:   strings.TrimSpace(cfg.ClientSecret) != "",
+		RedirectURI:       s.effectiveRedirectURILocked(""),
+		EnabledServices:   enabled,
+		GrantedServices:   granted,
+		AvailableServices: avail,
+		NeedsReauth:       needsReauth,
+		GcloudInstalled:   isGcloudInstalled(),
+		Scopes:            scopes,
+		LastError:         s.state.LastError,
 	}
 	if tok.ExpiryUnix > 0 {
 		st.ExpiresAt = time.Unix(tok.ExpiryUnix, 0).UTC().Format(time.RFC3339)

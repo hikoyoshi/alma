@@ -33,6 +33,15 @@ func Register(r *router.Registry, svc *Service) {
 		return nil
 	}
 
+	withService := func(serviceID string, h router.Handler) router.Handler {
+		return func(w http.ResponseWriter, req *http.Request, body []byte, isJSON bool) error {
+			if err := svc.RequireService(serviceID); err != nil {
+				return writeErr(w, req, err)
+			}
+			return h(w, req, body, isJSON)
+		}
+	}
+
 	// ── OAuth & Configuration ────────────────────────────────────────────
 	r.Handle(http.MethodGet, "/api/google-workspace/status", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		httpx.JSON(w, req, http.StatusOK, svc.Status())
@@ -53,12 +62,47 @@ func Register(r *router.Registry, svc *Service) {
 		return nil
 	})
 
+	r.Handle(http.MethodPost, "/api/google-workspace/services", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+		var in struct {
+			Services []string `json:"services"`
+		}
+		if err := json.Unmarshal(body, &in); err != nil {
+			httpx.Error(w, req, http.StatusBadRequest, "invalid json")
+			return nil
+		}
+		st, err := svc.SaveServices(in.Services)
+		if err != nil {
+			return writeErr(w, req, err)
+		}
+		httpx.JSON(w, req, http.StatusOK, st)
+		return nil
+	})
+
+	r.Handle(http.MethodPost, "/api/google-workspace/import-json", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+		var in struct {
+			RawJSON     string   `json:"rawJson"`
+			RedirectURI string   `json:"redirectUri"`
+			Services    []string `json:"services"`
+		}
+		if err := json.Unmarshal(body, &in); err != nil {
+			httpx.Error(w, req, http.StatusBadRequest, "invalid json")
+			return nil
+		}
+		st, err := svc.ImportClientSecretJSON(in.RawJSON, in.RedirectURI, in.Services)
+		if err != nil {
+			return writeErr(w, req, err)
+		}
+		httpx.JSON(w, req, http.StatusOK, st)
+		return nil
+	})
+
 	r.Handle(http.MethodPost, "/api/google-workspace/auth/start", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
-			RedirectURI string `json:"redirectUri"`
+			RedirectURI string   `json:"redirectUri"`
+			Services    []string `json:"services"`
 		}
 		_ = json.Unmarshal(body, &in)
-		res, err := svc.StartAuth(in.RedirectURI)
+		res, err := svc.StartAuthWithServices(in.RedirectURI, in.Services)
 		if err != nil {
 			return writeErr(w, req, err)
 		}
@@ -121,7 +165,7 @@ func Register(r *router.Registry, svc *Service) {
 	})
 
 	// ── Gmail ────────────────────────────────────────────────────────────
-	r.Handle(http.MethodGet, "/api/google-workspace/gmail/messages", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+	r.Handle(http.MethodGet, "/api/google-workspace/gmail/messages", Group, false, withService("gmail", func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		q := req.URL.Query()
 		maxRes, _ := strconv.Atoi(q.Get("maxResults"))
 		var labels []string
@@ -134,18 +178,18 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, map[string]any{"messages": msgs})
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodGet, "/api/google-workspace/gmail/messages/:id", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+	r.Handle(http.MethodGet, "/api/google-workspace/gmail/messages/:id", Group, false, withService("gmail", func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		msg, err := svc.GmailGetMessage(req.Context(), router.Param(req, "id"))
 		if err != nil {
 			return writeErr(w, req, err)
 		}
 		httpx.JSON(w, req, http.StatusOK, msg)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/gmail/drafts", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/gmail/drafts", Group, true, withService("gmail", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in GmailComposeInput
 		if err := json.Unmarshal(body, &in); err != nil {
 			httpx.Error(w, req, http.StatusBadRequest, "invalid json")
@@ -157,9 +201,9 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/gmail/send", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/gmail/send", Group, true, withService("gmail", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in GmailComposeInput
 		if err := json.Unmarshal(body, &in); err != nil {
 			httpx.Error(w, req, http.StatusBadRequest, "invalid json")
@@ -171,9 +215,9 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/gmail/messages/:id/labels", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/gmail/messages/:id/labels", Group, true, withService("gmail", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
 			AddLabelIDs    []string `json:"addLabelIds"`
 			RemoveLabelIDs []string `json:"removeLabelIds"`
@@ -188,10 +232,10 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
 	// ── Google Drive ─────────────────────────────────────────────────────
-	r.Handle(http.MethodGet, "/api/google-workspace/drive/files", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+	r.Handle(http.MethodGet, "/api/google-workspace/drive/files", Group, false, withService("drive", func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		q := req.URL.Query()
 		ps, _ := strconv.Atoi(q.Get("pageSize"))
 		out, err := svc.DriveListFiles(req.Context(), q.Get("q"), q.Get("folderId"), ps, q.Get("pageToken"))
@@ -200,18 +244,18 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodGet, "/api/google-workspace/drive/files/:id", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+	r.Handle(http.MethodGet, "/api/google-workspace/drive/files/:id", Group, false, withService("drive", func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		out, err := svc.DriveGetFile(req.Context(), router.Param(req, "id"))
 		if err != nil {
 			return writeErr(w, req, err)
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodGet, "/api/google-workspace/drive/files/:id/content", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+	r.Handle(http.MethodGet, "/api/google-workspace/drive/files/:id/content", Group, false, withService("drive", func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		data, ct, name, err := svc.DriveDownloadOrExport(req.Context(), router.Param(req, "id"), req.URL.Query().Get("exportMime"))
 		if err != nil {
 			return writeErr(w, req, err)
@@ -225,9 +269,9 @@ func Register(r *router.Registry, svc *Service) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(data)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/drive/folders", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/drive/folders", Group, true, withService("drive", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
 			Name     string `json:"name"`
 			ParentID string `json:"parentId"`
@@ -242,9 +286,9 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/drive/upload", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/drive/upload", Group, true, withService("drive", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
 			Name          string `json:"name"`
 			MimeType      string `json:"mimeType"`
@@ -273,19 +317,19 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
 	// ── Google Docs ──────────────────────────────────────────────────────
-	r.Handle(http.MethodGet, "/api/google-workspace/docs/:id", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+	r.Handle(http.MethodGet, "/api/google-workspace/docs/:id", Group, false, withService("docs", func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		doc, err := svc.DocsGet(req.Context(), router.Param(req, "id"))
 		if err != nil {
 			return writeErr(w, req, err)
 		}
 		httpx.JSON(w, req, http.StatusOK, doc)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/docs", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/docs", Group, true, withService("docs", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
 			Title   string `json:"title"`
 			Content string `json:"content"`
@@ -300,9 +344,9 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, doc)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/docs/:id/append", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/docs/:id/append", Group, true, withService("docs", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
 			Text string `json:"text"`
 		}
@@ -315,19 +359,19 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, map[string]any{"ok": true})
 		return nil
-	})
+	}))
 
 	// ── Google Sheets ────────────────────────────────────────────────────
-	r.Handle(http.MethodGet, "/api/google-workspace/sheets/:id", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+	r.Handle(http.MethodGet, "/api/google-workspace/sheets/:id", Group, false, withService("sheets", func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		out, err := svc.SheetsGet(req.Context(), router.Param(req, "id"), req.URL.Query().Get("range"))
 		if err != nil {
 			return writeErr(w, req, err)
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/sheets", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/sheets", Group, true, withService("sheets", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
 			Title  string   `json:"title"`
 			Sheets []string `json:"sheets"`
@@ -343,9 +387,9 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPut, "/api/google-workspace/sheets/:id/values", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPut, "/api/google-workspace/sheets/:id/values", Group, true, withService("sheets", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
 			Range            string  `json:"range"`
 			Values           [][]any `json:"values"`
@@ -361,9 +405,9 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/sheets/:id/append", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/sheets/:id/append", Group, true, withService("sheets", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var in struct {
 			Range            string  `json:"range"`
 			Values           [][]any `json:"values"`
@@ -379,10 +423,10 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
 	// ── Google Calendar ──────────────────────────────────────────────────
-	r.Handle(http.MethodGet, "/api/google-workspace/calendar/events", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+	r.Handle(http.MethodGet, "/api/google-workspace/calendar/events", Group, false, withService("calendar", func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		q := req.URL.Query()
 		maxRes, _ := strconv.Atoi(q.Get("maxResults"))
 		out, err := svc.CalendarListEvents(req.Context(), q.Get("calendarId"), q.Get("timeMin"), q.Get("timeMax"), q.Get("q"), maxRes)
@@ -391,9 +435,9 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPost, "/api/google-workspace/calendar/events", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPost, "/api/google-workspace/calendar/events", Group, true, withService("calendar", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var ev map[string]any
 		if err := json.Unmarshal(body, &ev); err != nil {
 			httpx.Error(w, req, http.StatusBadRequest, "invalid json")
@@ -407,9 +451,9 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodPatch, "/api/google-workspace/calendar/events/:id", Group, true, func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
+	r.Handle(http.MethodPatch, "/api/google-workspace/calendar/events/:id", Group, true, withService("calendar", func(w http.ResponseWriter, req *http.Request, body []byte, _ bool) error {
 		var ev map[string]any
 		if err := json.Unmarshal(body, &ev); err != nil {
 			httpx.Error(w, req, http.StatusBadRequest, "invalid json")
@@ -423,13 +467,13 @@ func Register(r *router.Registry, svc *Service) {
 		}
 		httpx.JSON(w, req, http.StatusOK, out)
 		return nil
-	})
+	}))
 
-	r.Handle(http.MethodDelete, "/api/google-workspace/calendar/events/:id", Group, false, func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
+	r.Handle(http.MethodDelete, "/api/google-workspace/calendar/events/:id", Group, false, withService("calendar", func(w http.ResponseWriter, req *http.Request, _ []byte, _ bool) error {
 		if err := svc.CalendarDeleteEvent(req.Context(), req.URL.Query().Get("calendarId"), router.Param(req, "id")); err != nil {
 			return writeErr(w, req, err)
 		}
 		httpx.JSON(w, req, http.StatusOK, map[string]any{"ok": true})
 		return nil
-	})
+	}))
 }
