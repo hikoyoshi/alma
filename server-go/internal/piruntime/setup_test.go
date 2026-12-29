@@ -76,3 +76,69 @@ func TestEnsureInstalledRespectsDisableAndCustomBinary(t *testing.T) {
 		}
 	}
 }
+
+func TestReadPiAuthCredentialsAndUnsetEnv(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
+
+	authJSON := `{
+		"anthropic": {"type": "oauth", "access": "ant-oauth-tok", "refresh": "ant-ref"},
+		"openai-codex": {"type": "oauth", "access": "oa-oauth-tok"},
+		"google": {"type": "api_key", "key": "AIza-saved"},
+		"empty-provider": {},
+		"broken-oauth": {"type": "oauth", "access": ""}
+	}`
+	if err := os.WriteFile(filepath.Join(agentDir, "auth.json"), []byte(authJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(`{"defaultProvider":"anthropic"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	creds := ReadPiAuthCredentials()
+	if len(creds) != 3 {
+		t.Fatalf("expected 3 valid auth entries, got %+v", creds)
+	}
+	oauth := ReadPiOAuthProviders()
+	if len(oauth) != 2 || oauth[0] != "anthropic" || oauth[1] != "openai-codex" {
+		t.Fatalf("expected [anthropic openai-codex] oauth providers, got %v", oauth)
+	}
+	if def := ReadPiDefaultProvider(); def != "anthropic" {
+		t.Fatalf("expected defaultProvider=anthropic, got %q", def)
+	}
+
+	// Verify UnsetEnv actually removes conflicting host env vars from spawned pi subprocess.
+	t.Setenv("ANTHROPIC_API_KEY", "host-stale-key")
+	fakePi := filepath.Join(t.TempDir(), "env-echo-pi")
+	script := `#!/usr/bin/env bash
+set -euo pipefail
+while IFS= read -r line; do
+  if [[ "$line" == *'"type":"prompt"'* ]]; then
+    val="${ANTHROPIC_API_KEY:-UNSET}"
+    printf '%s\n' '{"type":"response","command":"prompt","success":true}'
+    printf '{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"ANTHROPIC_API_KEY=%s"}]}}\n' "$val"
+    printf '%s\n' '{"type":"agent_end","messages":[]}'
+  fi
+done
+`
+	if err := os.WriteFile(fakePi, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mgr := NewManager(t.TempDir())
+	defer mgr.Close()
+	res, err := mgr.RunTurn(context.Background(), TurnRequest{
+		ThreadID: "th_unset_env",
+		Prompt:   "check env",
+		Config: Config{
+			Binary:   fakePi,
+			Cwd:      t.TempDir(),
+			UnsetEnv: []string{"ANTHROPIC_API_KEY"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunTurn failed: %v", err)
+	}
+	if res.Text != "ANTHROPIC_API_KEY=UNSET" {
+		t.Fatalf("expected ANTHROPIC_API_KEY to be stripped, got %q", res.Text)
+	}
+}

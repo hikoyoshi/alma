@@ -178,43 +178,96 @@ func TestPiBotInSharedBotRoomAndDM(t *testing.T) {
 		t.Fatal("timed out waiting for pi Bot Room lane reply in chat_messages")
 	}
 
-	// 3. Provider key inheritance: official Alma providers flow into pi's env,
-	// while custom/local OpenAI-compatible proxies (like a LAN server) and ACP
-	// providers are excluded so they never poison OPENAI_API_KEY with 401s.
-	t.Setenv("HOME", t.TempDir()) // isolate from host ~/.pi/agent/auth.json
+	// 3. Provider key inheritance across all vendors: official Alma providers flow
+	// into pi's env, while custom/local proxies (Imac, Ollama, custom base_url on
+	// ANY vendor) and ACP/Alma-internal OAuth providers are strictly excluded.
+	emptyAgentDir := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", emptyAgentDir)
 	if _, err := db.ExecContext(ctx, `
 		INSERT INTO providers (id, name, type, api_key, base_url, models, enabled, created_at, updated_at) VALUES
 		('p_anth', 'Anthropic', 'anthropic', 'sk-ant-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
-		('p_imac', 'Imac', 'openai-compatible', 'ae15f15700000000dbb8', 'http://192.168.1.50:11434/v1', '[]', 1, '2026-12-28T00:00:02Z', '2026-12-28T00:00:02Z'),
-		('p_oa_custom', 'Custom Proxy', 'openai', 'proxy-key-bad', 'https://my-proxy.example.com/v1', '[]', 1, '2026-12-28T00:00:01Z', '2026-12-28T00:00:01Z'),
+		('p_anth_proxy', 'Anthropic Proxy', 'anthropic', 'bad-ant-proxy', 'https://relay.example.com', '[]', 1, '2026-12-28T00:00:05Z', '2026-12-28T00:00:05Z'),
+		('p_imac', 'Imac', 'openai-compatible', 'ae15f15700000000dbb8', 'http://192.168.1.50:11434/v1', '[]', 1, '2026-12-28T00:00:05Z', '2026-12-28T00:00:05Z'),
+		('p_ollama', 'Ollama', 'ollama', 'ollama', 'http://127.0.0.1:11434/v1', '[]', 1, '2026-12-28T00:00:05Z', '2026-12-28T00:00:05Z'),
+		('p_acp', 'Codex CLI (ACP)', 'acp', 'acp-token', '', '[]', 1, '2026-12-28T00:00:05Z', '2026-12-28T00:00:05Z'),
+		('p_csub', 'Claude Sub', 'claude-subscription', 'sub-token', '', '[]', 1, '2026-12-28T00:00:05Z', '2026-12-28T00:00:05Z'),
+		('p_oa_custom', 'Custom Proxy', 'openai', 'proxy-key-bad', 'https://my-proxy.example.com/v1', '[]', 1, '2026-12-28T00:00:04Z', '2026-12-28T00:00:04Z'),
 		('p_oa', 'OpenAI', 'openai', 'sk-oa-test', 'https://api.openai.com/v1', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
-		('p_gem', 'Gemini', 'google', 'AIza-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z')`); err != nil {
+		('p_gem_proxy', 'Gemini Proxy', 'google', 'bad-gem-proxy', 'https://gem-proxy.example.com', '[]', 1, '2026-12-28T00:00:05Z', '2026-12-28T00:00:05Z'),
+		('p_gem', 'Gemini', 'google', 'AIza-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
+		('p_ds', 'DeepSeek', 'deepseek', 'sk-ds-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
+		('p_zai', 'ZAI', 'zai-coding-plan', 'sk-zai-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z'),
+		('p_kimi', 'Kimi', 'kimi-coding-plan', 'sk-kimi-test', '', '[]', 1, '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z')`); err != nil {
 		t.Fatalf("seed providers: %v", err)
 	}
 	piCfg := s.resolvePiConfig(ctx, piBot)
 	if piCfg.Env["ANTHROPIC_API_KEY"] != "sk-ant-test" ||
 		piCfg.Env["OPENAI_API_KEY"] != "sk-oa-test" ||
-		piCfg.Env["GEMINI_API_KEY"] != "AIza-test" {
+		piCfg.Env["GEMINI_API_KEY"] != "AIza-test" ||
+		piCfg.Env["DEEPSEEK_API_KEY"] != "sk-ds-test" ||
+		piCfg.Env["ZAI_API_KEY"] != "sk-zai-test" ||
+		piCfg.Env["KIMI_API_KEY"] != "sk-kimi-test" {
 		t.Fatalf("unexpected inherited provider env: %+v", piCfg.Env)
 	}
 
-	// 3b. When ~/.pi/agent/auth.json has subscription OAuth (e.g. openai-codex),
-	// pi MUST pin the OAuth provider and NOT inject Alma API keys into env.
-	oauthHome := t.TempDir()
-	t.Setenv("HOME", oauthHome)
-	authPath := filepath.Join(oauthHome, ".pi", "agent", "auth.json")
-	if err := os.MkdirAll(filepath.Dir(authPath), 0o755); err != nil {
+	// 3a. Target-provider scoping + alias normalization: "gemini/gemini-2.5-pro"
+	// resolves to provider="google", model="gemini-2.5-pro", injecting ONLY GEMINI_API_KEY.
+	gemBot := *piBot
+	gemBot.RuntimeConfig = map[string]any{"binary": fakePi, "model": "gemini/gemini-2.5-pro"}
+	gemCfg := s.resolvePiConfig(ctx, &gemBot)
+	if gemCfg.Provider != "google" || gemCfg.Model != "gemini-2.5-pro" ||
+		gemCfg.Env["GEMINI_API_KEY"] != "AIza-test" || len(gemCfg.Env) != 1 {
+		t.Fatalf("expected target-scoped google env only, got: %+v", gemCfg)
+	}
+
+	// 3b. Subscription OAuth priority + conflicting env stripping across vendors:
+	// Claude Pro/Max ("anthropic"), OpenAI Codex ("openai-codex"), Google Gemini CLI, GitHub Copilot.
+	oauthDir := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", oauthDir)
+	authPath := filepath.Join(oauthDir, "auth.json")
+	if err := os.WriteFile(authPath, []byte(`{
+		"anthropic": {"type": "oauth", "access": "ant-tok"},
+		"openai-codex": {"type": "oauth", "access": "codex-tok"},
+		"google-gemini-cli": {"type": "oauth", "access": "gem-tok"},
+		"github-copilot": {"type": "oauth", "access": "cop-tok"}
+	}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(authPath, []byte(`{"openai-codex":{"type":"oauth","access":"tok"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+
+	// Default picks OAuth (anthropic first alphabetically), strips ANTHROPIC_API_KEY/BASE_URL, and injects no Alma keys.
 	staleModel := "p_imac:gpt-5.4"
 	piBotWithStale := *piBot
 	piBotWithStale.Model = &staleModel
-	oauthCfg := s.resolvePiConfig(ctx, &piBotWithStale)
-	if oauthCfg.Provider != "openai-codex" || oauthCfg.Model != "" || len(oauthCfg.Env) != 0 {
-		t.Fatalf("expected OAuth priority with no leaked Alma env/model, got: %+v", oauthCfg)
+	antOAuthCfg := s.resolvePiConfig(ctx, &piBotWithStale)
+	if antOAuthCfg.Provider != "anthropic" || antOAuthCfg.Model != "" || len(antOAuthCfg.Env) != 0 ||
+		!strings.Contains(strings.Join(antOAuthCfg.UnsetEnv, ","), "ANTHROPIC_API_KEY") {
+		t.Fatalf("expected Claude OAuth priority + ANTHROPIC_API_KEY unset, got: %+v", antOAuthCfg)
+	}
+
+	// Explicit alias "codex/gpt-5.3-codex" -> openai-codex OAuth + strips OPENAI_API_KEY.
+	codexBot := *piBot
+	codexBot.RuntimeConfig = map[string]any{"binary": fakePi, "model": "codex/gpt-5.3-codex"}
+	codexCfg := s.resolvePiConfig(ctx, &codexBot)
+	if codexCfg.Provider != "openai-codex" || codexCfg.Model != "gpt-5.3-codex" || len(codexCfg.Env) != 0 ||
+		!strings.Contains(strings.Join(codexCfg.UnsetEnv, ","), "OPENAI_API_KEY") {
+		t.Fatalf("expected Codex OAuth priority + OPENAI_API_KEY unset, got: %+v", codexCfg)
+	}
+
+	// Explicit "google-gemini-cli/gemini-2.5-pro" -> Google OAuth + strips GEMINI_API_KEY.
+	gemOAuthBot := *piBot
+	gemOAuthBot.RuntimeConfig = map[string]any{"binary": fakePi, "model": "google-gemini-cli/gemini-2.5-pro"}
+	gemOAuthCfg := s.resolvePiConfig(ctx, &gemOAuthBot)
+	if gemOAuthCfg.Provider != "google-gemini-cli" || len(gemOAuthCfg.Env) != 0 ||
+		!strings.Contains(strings.Join(gemOAuthCfg.UnsetEnv, ","), "GEMINI_API_KEY") {
+		t.Fatalf("expected Gemini OAuth priority + GEMINI_API_KEY unset, got: %+v", gemOAuthCfg)
+	}
+
+	// Explicit alias "copilot/gpt-4o" -> github-copilot OAuth + no Alma API keys leaked.
+	copBot := *piBot
+	copBot.RuntimeConfig = map[string]any{"binary": fakePi, "model": "copilot/gpt-4o"}
+	copCfg := s.resolvePiConfig(ctx, &copBot)
+	if copCfg.Provider != "github-copilot" || copCfg.Model != "gpt-4o" || len(copCfg.Env) != 0 {
+		t.Fatalf("expected Copilot OAuth priority with no leaked env, got: %+v", copCfg)
 	}
 
 	// 4. Async `alma bot ask` background delegation to Pi Bot posts concise summary back to report thread.

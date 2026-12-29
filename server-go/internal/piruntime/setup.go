@@ -109,13 +109,31 @@ func resolveManagedPi(dataDir string) (exe string, prefixArgs []string, binPath 
 	return "", nil, ""
 }
 
-// ReadPiAuthProviders inspects ~/.pi/agent/auth.json for logged-in OAuth/subscription providers.
-func ReadPiAuthProviders() []string {
+func piAgentDir() string {
+	if custom := strings.TrimSpace(os.Getenv("PI_CODING_AGENT_DIR")); custom != "" {
+		return custom
+	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".pi", "agent")
+}
+
+// PiAuthCredential represents a validated credential entry in ~/.pi/agent/auth.json.
+type PiAuthCredential struct {
+	Provider string
+	IsOAuth  bool
+}
+
+// ReadPiAuthCredentials inspects ~/.pi/agent/auth.json (or $PI_CODING_AGENT_DIR/auth.json)
+// and returns every provider with a valid non-empty OAuth or API-key credential.
+func ReadPiAuthCredentials() []PiAuthCredential {
+	dir := piAgentDir()
+	if dir == "" {
 		return nil
 	}
-	raw, err := os.ReadFile(filepath.Join(home, ".pi", "agent", "auth.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, "auth.json"))
 	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
 		return nil
 	}
@@ -123,23 +141,93 @@ func ReadPiAuthProviders() []string {
 	if json.Unmarshal(raw, &obj) != nil {
 		return nil
 	}
-	var out []string
+	var out []PiAuthCredential
 	for k, v := range obj {
-		if v != nil && strings.TrimSpace(k) != "" {
-			out = append(out, k)
+		prov := strings.TrimSpace(k)
+		if prov == "" || v == nil {
+			continue
+		}
+		switch entry := v.(type) {
+		case string:
+			if strings.TrimSpace(entry) != "" {
+				out = append(out, PiAuthCredential{Provider: prov, IsOAuth: false})
+			}
+		case map[string]any:
+			if len(entry) == 0 {
+				continue
+			}
+			typ, _ := entry["type"].(string)
+			typ = strings.ToLower(strings.TrimSpace(typ))
+			switch typ {
+			case "oauth":
+				access, _ := entry["access"].(string)
+				refresh, _ := entry["refresh"].(string)
+				if strings.TrimSpace(access) != "" || strings.TrimSpace(refresh) != "" {
+					out = append(out, PiAuthCredential{Provider: prov, IsOAuth: true})
+				}
+			case "api_key":
+				key, _ := entry["key"].(string)
+				if strings.TrimSpace(key) != "" {
+					out = append(out, PiAuthCredential{Provider: prov, IsOAuth: false})
+				}
+			default:
+				// Accept any other non-empty token object (e.g. access/refresh/token/key).
+				hasOAuth := false
+				if s, _ := entry["access"].(string); strings.TrimSpace(s) != "" {
+					hasOAuth = true
+				}
+				if s, _ := entry["refresh"].(string); strings.TrimSpace(s) != "" {
+					hasOAuth = true
+				}
+				hasKey := false
+				if s, _ := entry["key"].(string); strings.TrimSpace(s) != "" {
+					hasKey = true
+				}
+				if s, _ := entry["apiKey"].(string); strings.TrimSpace(s) != "" {
+					hasKey = true
+				}
+				if hasOAuth || hasKey {
+					out = append(out, PiAuthCredential{Provider: prov, IsOAuth: hasOAuth})
+				}
+			}
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].Provider < out[j].Provider })
+	return out
+}
+
+// ReadPiAuthProviders inspects ~/.pi/agent/auth.json for all configured providers.
+func ReadPiAuthProviders() []string {
+	creds := ReadPiAuthCredentials()
+	if len(creds) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(creds))
+	for _, c := range creds {
+		out = append(out, c.Provider)
+	}
+	return out
+}
+
+// ReadPiOAuthProviders returns providers in ~/.pi/agent/auth.json authenticated via OAuth subscription.
+func ReadPiOAuthProviders() []string {
+	creds := ReadPiAuthCredentials()
+	var out []string
+	for _, c := range creds {
+		if c.IsOAuth {
+			out = append(out, c.Provider)
+		}
+	}
 	return out
 }
 
 // ReadPiDefaultProvider returns defaultProvider from ~/.pi/agent/settings.json if configured.
 func ReadPiDefaultProvider() string {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
+	dir := piAgentDir()
+	if dir == "" {
 		return ""
 	}
-	raw, err := os.ReadFile(filepath.Join(home, ".pi", "agent", "settings.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, "settings.json"))
 	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
 		return ""
 	}
@@ -163,6 +251,10 @@ func detectEnvProviders() []string {
 		{"XAI_API_KEY", "xai"},
 		{"GROQ_API_KEY", "groq"},
 		{"MISTRAL_API_KEY", "mistral"},
+		{"ZAI_API_KEY", "zai"},
+		{"KIMI_API_KEY", "kimi-coding"},
+		{"MOONSHOT_API_KEY", "moonshot"},
+		{"OPENCODE_API_KEY", "opencode-go"},
 	}
 	var out []string
 	for _, it := range mapping {

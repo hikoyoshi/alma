@@ -29,6 +29,7 @@ type Config struct {
 	Thinking string            `json:"thinking,omitempty"` // optional --thinking override (off|minimal|low|medium|high|xhigh)
 	Args     []string          `json:"args,omitempty"`     // extra CLI args passed to pi
 	Env      map[string]string `json:"env,omitempty"`      // extra env vars (e.g. API keys inherited from Alma providers)
+	UnsetEnv []string          `json:"unsetEnv,omitempty"` // env var names stripped before spawn (prevents shell API keys from hijacking OAuth)
 }
 
 // ParseConfig decodes a raw map or JSON object into Config.
@@ -337,22 +338,38 @@ func (m *Manager) spawn(threadID string, cfg Config, systemAppend, fp string) (*
 	args = append(args, cfg.Args...)
 
 	cmd := exec.Command(resolved, args...)
-	if len(cfg.Env) > 0 {
-		base := os.Environ()
-		present := make(map[string]bool, len(base))
-		for _, kv := range base {
-			if k, v, ok := strings.Cut(kv, "="); ok && strings.TrimSpace(v) != "" {
-				present[strings.ToUpper(k)] = true
+	if len(cfg.Env) > 0 || len(cfg.UnsetEnv) > 0 {
+		unset := make(map[string]bool, len(cfg.UnsetEnv))
+		for _, k := range cfg.UnsetEnv {
+			if tk := strings.ToUpper(strings.TrimSpace(k)); tk != "" {
+				unset[tk] = true
 			}
 		}
-		env := append([]string(nil), base...)
+		base := os.Environ()
+		present := make(map[string]bool, len(base))
+		env := make([]string, 0, len(base)+len(cfg.Env))
+		for _, kv := range base {
+			k, v, ok := strings.Cut(kv, "=")
+			if ok {
+				uk := strings.ToUpper(k)
+				if unset[uk] {
+					continue
+				}
+				if strings.TrimSpace(v) != "" {
+					present[uk] = true
+				}
+			}
+			env = append(env, kv)
+		}
 		for k, v := range cfg.Env {
 			if k == "" || v == "" {
 				continue
 			}
-			if !present[strings.ToUpper(k)] {
-				env = append(env, k+"="+v)
+			uk := strings.ToUpper(k)
+			if unset[uk] || present[uk] {
+				continue
 			}
+			env = append(env, k+"="+v)
 		}
 		cmd.Env = env
 	}
