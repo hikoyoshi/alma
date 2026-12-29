@@ -246,6 +246,9 @@ func botIMHasBubble(m *api.Message) bool {
 		case pt.Type == "file" && pt.URL != "":
 			return true
 		default:
+			if bpgTools[pt.ToolName] {
+				return true
+			}
 			if res := botIMCompletionText(pt); botIMShowsText(res) {
 				return true
 			}
@@ -484,6 +487,9 @@ func (a *App) botIMRowView(c *ui.Context, p *theme.Palette, ts *threadState, r *
 				}
 			}
 			col := ui.Column(c.Key("im-body")).Shrink(1).MinWidth(0).MaxWidthPercent(botIMBodyPct(r))
+			if botIMHasWidget(r) {
+				col.Grow(1)
+			}
 			herdrChats := !r.s.self && len(botIMHerdrChats(r.msg)) > 0
 			if herdrChats {
 				col.AlignItems(ui.Start) // the cards' width doesn't stretch a short bubble
@@ -552,6 +558,9 @@ func (a *App) botIMBubble(c *ui.Context, p *theme.Palette, ts *threadState, r *b
 	// Product Manager sat in a bubble three times as wide as "了" from aaa
 	// (yetone, 2026-12-22).
 	bubble.AlignSelf(botIMBubbleAlign(r.s.self)).MaxWidthPercent(100)
+	if botIMHasWidget(r) {
+		bubble.FillWidth()
+	}
 	if r.s.self {
 		w3Bubble(bubble, p) // w3_retro.go, as the chat's user card
 	} else {
@@ -612,6 +621,9 @@ func (a *App) botIMBubble(c *ui.Context, p *theme.Palette, ts *threadState, r *b
 				}
 				seenText.WriteString(pt.Text)
 				seenText.WriteByte('\n')
+				if !r.s.self && a.msgTextWithA2UI(c, p, ts, r.msg, i, pt.State == "streaming") {
+					continue
+				}
 				renderWords(i, pt.Text)
 			case pt.Type == "file":
 				if pt.URL == "" {
@@ -628,12 +640,33 @@ func (a *App) botIMBubble(c *ui.Context, p *theme.Palette, ts *threadState, r *b
 				}
 				a.botIMFile(c, p, pt, fg, r.s.self)
 			default:
+				if !r.s.self && a.bpGenUI(c, p, r.msg, pt) {
+					continue
+				}
 				if res := botIMCompletionText(pt); botIMShowsText(res) && !strings.Contains(seenText.String(), strings.TrimSpace(res)) {
 					renderWords(i, res)
 				}
 			}
 		}
 	})
+}
+
+// botIMHasWidget reports whether a bot message contains an interactive A2UI or
+// Generative UI surface that needs full bubble width to render cleanly.
+func botIMHasWidget(r *botIMRow) bool {
+	if r == nil || r.s.self || r.msg == nil {
+		return false
+	}
+	for i := range r.msg.Message.Parts {
+		pt := &r.msg.Message.Parts[i]
+		if pt.Type == "text" && strings.Contains(pt.Text, "```a2ui") {
+			return true
+		}
+		if bpgTools[pt.ToolName] {
+			return true
+		}
+	}
+	return false
 }
 
 // botIMBubbleAlign is where a bubble sits in its body column: at the
@@ -671,13 +704,14 @@ var botIMMarkdownRe = lazyre.New(`(?m)^\s*\|.*\|\s*$|` + "`" + `|\]\(|\*\*|__|~~
 var botIMTableRe = lazyre.New(`(?m)^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$`)
 
 // botIMBodyPct is how wide a message's bubble may grow, in percent of the
-// stream: 72, as a messenger's, but a bot's reply that carries a table
-// takes the chat column, as Alma's chat gives a table, so a report's
-// columns fit instead of being cut at the bubble's edge — an eight-column
-// stock table showed its last column as "-96" (X: @MindfulReturn).
+// stream: 72, as a messenger's, but a bot's reply that carries a table or
+// interactive A2UI widget takes the chat column so columns and forms fit cleanly.
 func botIMBodyPct(r *botIMRow) float32 {
 	if r.s.self {
 		return botIMMaxPct
+	}
+	if botIMHasWidget(r) {
+		return 100
 	}
 	for i := range r.msg.Message.Parts {
 		pt := &r.msg.Message.Parts[i]

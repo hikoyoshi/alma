@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"strconv"
 	"strings"
 	"time"
@@ -253,7 +254,12 @@ const a2uiClientJS = `
           b.onclick = function() { activeIdx = idx; drawTabs(); if (window.reportSize) reportSize(); };
           bar.appendChild(b);
         });
-        if (items[activeIdx] && items[activeIdx].child) { var ch = renderNode(items[activeIdx].child, depth + 1); if (ch) body.appendChild(ch); }
+        if (items[activeIdx]) {
+          var ti = items[activeIdx];
+          var kids = childIDs(ti);
+          if (kids.length === 0 && typeof ti.content === 'string') kids = [ti.content];
+          kids.forEach(function(cid) { var ch = renderNode(cid, depth + 1); if (ch) body.appendChild(ch); });
+        }
       }
       drawTabs(); el.appendChild(bar); el.appendChild(body); return el;
     }
@@ -299,10 +305,10 @@ const a2uiClientJS = `
     if (t === 'table') {
       el = document.createElement('table'); el.className = 'a2-table';
       var cols = Array.isArray(p.columns) ? p.columns : [];
-      var rows = resolveVal(p.rows, []);
+      var rows = resolveVal(p.rows !== undefined ? p.rows : p.data, []);
       if (cols.length > 0) {
         var thd = document.createElement('thead'); var tr = document.createElement('tr');
-        cols.forEach(function(col) { var th = document.createElement('th'); th.textContent = typeof col === 'string' ? col : String(col.label || col.key || ''); tr.appendChild(th); });
+        cols.forEach(function(col) { var th = document.createElement('th'); th.textContent = typeof col === 'string' ? col : String(col.label || col.title || col.key || ''); tr.appendChild(th); });
         thd.appendChild(tr); el.appendChild(thd);
       }
       if (Array.isArray(rows)) {
@@ -310,7 +316,7 @@ const a2uiClientJS = `
         rows.forEach(function(r) {
           var tr = document.createElement('tr');
           if (Array.isArray(r)) r.forEach(function(cell) { var td = document.createElement('td'); td.textContent = String(cell == null ? '' : cell); tr.appendChild(td); });
-          else if (r && typeof r === 'object') cols.forEach(function(col) { var key = typeof col === 'string' ? col : (col.key || col.label); var td = document.createElement('td'); td.textContent = String(r[key] == null ? '' : r[key]); tr.appendChild(td); });
+          else if (r && typeof r === 'object') cols.forEach(function(col) { var key = typeof col === 'string' ? col : (col.key || col.field || col.label || col.title); var td = document.createElement('td'); td.textContent = String(r[key] == null ? '' : r[key]); tr.appendChild(td); });
           tbd.appendChild(tr);
         });
         el.appendChild(tbd);
@@ -334,17 +340,18 @@ const a2uiClientJS = `
     if (t === 'checkbox' || t === 'switch') {
       el = document.createElement('label'); el.className = 'a2-check';
       var cb = document.createElement('input'); cb.type = 'checkbox';
-      var bound = resolveBoundPath(p.value) || ('/' + id);
-      cb.checked = Boolean(resolveVal(p.value, false));
+      var valProp = p.value !== undefined ? p.value : p.checked;
+      var bound = resolveBoundPath(valProp) || ('/' + id);
+      cb.checked = Boolean(resolveVal(valProp, false));
       cb.onchange = function() { setPtr(state.dataModel, bound, cb.checked); };
-      var sp = document.createElement('span'); sp.textContent = String(resolveVal(p.label, ''));
+      var sp = document.createElement('span'); sp.textContent = String(resolveVal(p.label !== undefined ? p.label : p.text, ''));
       el.appendChild(cb); el.appendChild(sp); return el;
     }
     if (t === 'choicepicker' || t === 'select' || t === 'multiplechoice') {
       el = document.createElement('label'); el.className = 'a2-field';
       if (p.label) { var lb = document.createElement('span'); lb.className = 'a2-field-label'; lb.textContent = String(resolveVal(p.label, '')); el.appendChild(lb); }
       var sel = document.createElement('select');
-      var opts = Array.isArray(p.options) ? p.options : [];
+      var opts = Array.isArray(p.options) ? p.options : (Array.isArray(p.items) ? p.items : (Array.isArray(p.choices) ? p.choices : []));
       var bound = resolveBoundPath(p.selections) || resolveBoundPath(p.value) || ('/' + id);
       var cur = resolveVal(p.value !== undefined ? p.value : p.selections, '');
       if (Array.isArray(cur)) cur = cur[0] || '';
@@ -528,7 +535,8 @@ type a2uiTextSeg struct {
 // splitA2UIFences splits assistant markdown text into normal markdown segments
 // and ```a2ui / ```a2ui-jsonl fenced blocks.
 func splitA2UIFences(src string) ([]a2uiTextSeg, bool) {
-	if !strings.Contains(src, "```a2ui") {
+	lower := strings.ToLower(src)
+	if !strings.Contains(lower, "```a2ui") && !strings.Contains(lower, "``` a2ui") {
 		return nil, false
 	}
 	var out []a2uiTextSeg
@@ -551,12 +559,15 @@ func splitA2UIFences(src string) ([]a2uiTextSeg, bool) {
 	for _, line := range lines {
 		trim := strings.TrimSpace(line)
 		if !inFence {
-			if trim == "```a2ui" || trim == "```a2ui-jsonl" || strings.HasPrefix(trim, "```a2ui ") {
-				flushProse()
-				inFence = true
-				found = true
-				block = nil
-				continue
+			if strings.HasPrefix(trim, "```") {
+				lang := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(trim, "```")))
+				if lang == "a2ui" || lang == "a2ui-jsonl" || strings.HasPrefix(lang, "a2ui ") {
+					flushProse()
+					inFence = true
+					found = true
+					block = nil
+					continue
+				}
 			}
 			prose = append(prose, line)
 		} else {
@@ -578,7 +589,7 @@ func splitA2UIFences(src string) ([]a2uiTextSeg, bool) {
 }
 
 // msgTextWithA2UI renders assistant text parts that include ```a2ui fenced blocks
-// (used by pi Agent bots and Markdown-based agents).
+// (used by standard chat, Bot DMs, Bot Rooms, and pi Agent bots).
 func (a *App) msgTextWithA2UI(c *ui.Context, p *theme.Palette, _ *threadState, m *api.Message, idx int, live bool) bool {
 	if idx < 0 || idx >= len(m.Message.Parts) {
 		return false
@@ -588,8 +599,8 @@ func (a *App) msgTextWithA2UI(c *ui.Context, p *theme.Palette, _ *threadState, m
 	if !ok {
 		return false
 	}
-	s := a.msgState()
-	ui.Column(c.Key("a2ui-txt-"+m.ID+"-"+strconv.Itoa(idx))).Gap(6).Children(func() {
+	s := a.msgMarkdown(p)
+	ui.Column(c.Key("a2ui-txt-"+m.ID+"-"+strconv.Itoa(idx))).FillWidth().Gap(6).Children(func() {
 		for si, seg := range segs {
 			if !seg.isA2UI {
 				prose := ui.Column(c.Key("a2-p-" + strconv.Itoa(si))).Padding(3.25, 0)
@@ -622,4 +633,33 @@ func (a *App) msgTextWithA2UI(c *ui.Context, p *theme.Palette, _ *threadState, m
 		}
 	})
 	return true
+}
+
+// msgA2UICodeBlock renders ```a2ui / ```a2ui-jsonl blocks inside any Markdown
+// view (general chat, Bot IM bubbles, Team chats, etc.) as a live interactive
+// A2UI widget instead of a raw source code block.
+func (a *App) msgA2UICodeBlock(p *theme.Palette) func(c *ui.Context, b *markdown.CodeBlockView) {
+	return func(c *ui.Context, b *markdown.CodeBlockView) {
+		code := b.Code()
+		norm, title, desc, valid := a2uiNormalizePayload([]byte(code))
+		if !valid {
+			if b.Open {
+				bpgLoadingBox(c, p, time.Now())
+			} else {
+				a.codeBlock(c, b)
+			}
+			return
+		}
+		h := fnv.New64a()
+		_, _ = h.Write([]byte(norm))
+		key := fmt.Sprintf("a2ui-md/%s/%x", a.current, h.Sum64())
+		wIn := &bpgInput{
+			title: title,
+			desc:  desc,
+			html:  a2uiHTMLFragment(norm),
+		}
+		ui.Column(c.Key("a2ui-md-" + strconv.FormatUint(h.Sum64(), 16))).FillWidth().Children(func() {
+			a.bpWidget(c, p, key, wIn, b.Open)
+		})
+	}
 }

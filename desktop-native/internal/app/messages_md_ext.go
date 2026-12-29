@@ -34,6 +34,8 @@ func (a *App) msgMdExtras(p *theme.Palette, s *msgUIState) {
 	code["infographic"] = a.msgInfographicBlock(p.Dark)
 	code["strudel"] = a.msgStrudelBlock(p.Dark)
 	code["tidal"] = code["strudel"]
+	code["a2ui"] = a.msgA2UICodeBlock(p)
+	code["a2ui-jsonl"] = code["a2ui"]
 	for _, l := range []string{"svg", "xml", "html"} { // ms_svgblock.go: an SVG shows as its image
 		code[l] = a.msSvgBlock(p.Dark, code[l])
 	}
