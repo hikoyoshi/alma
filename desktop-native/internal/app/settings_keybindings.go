@@ -67,6 +67,7 @@ var kbSConfigs = []kbSConfig{
 	{"regenerateTitle", "regenerateTitle", "Regenerate Title", "Name the open thread again from its conversation as it stands now", "Cmd+Alt+R", "Ctrl+Alt+R"},
 	{"previousTurn", "previousTurn", "Previous Turn", "Scroll the open thread to the prompt before the one being read", "Cmd+Alt+ArrowUp", "Ctrl+Alt+ArrowUp"},
 	{"nextTurn", "nextTurn", "Next Turn", "Scroll the open thread to the next prompt, or past the last to the end", "Cmd+Alt+ArrowDown", "Ctrl+Alt+ArrowDown"},
+	{"retryTurn", "retryTurn", "Retry interrupted turn", "Run a turn that was cut off again, going on from the steps it finished", "F5", "F5"},
 	{"sideChat", "sideChat", "Side Chat", "Ask a side question with the open chat's context, in a pane beside it", "Cmd+Alt+S", "Ctrl+Alt+S"},
 	{"runAction", "runAction", "Run Action", "Run the open project's last action again in the dock's terminal", "Cmd+Shift+R", "Ctrl+Shift+R"},
 	{"settleThread", "settleThread", "Mark Done and Next", "Mark the open thread Done and open the next one; again on a Done thread puts it back", "Cmd+Shift+S", "Ctrl+Shift+S"},

@@ -359,6 +359,7 @@
             "emptyHint": "暫存是空的。輸入框裡有內容時按 {{key}} 即可暫存。"
         },
         "continueTurnMessage": "繼續",
+        "responseInterrupted": "回覆已中斷，以上內容可能不完整。可以繼續提問。",
         "enterToContinue": "按 Enter 繼續，或輸入新訊息",
         "loadSlow": "對話仍在載入…",
         "loadFailed": "無法載入這個對話",
@@ -2675,6 +2676,10 @@
             "nextTurn": {
                 "label": "下一輪",
                 "description": "把目前對話捲動到下一則提問，最後一輪之後回到底部"
+            },
+            "retryTurn": {
+                "label": "重試中斷的回覆",
+                "description": "重新執行意外中斷的這一輪，已完成的步驟會保留並接著做"
             },
             "regenerateTitle": {
                 "label": "重新生成標題",

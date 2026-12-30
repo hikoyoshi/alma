@@ -2685,6 +2685,10 @@
                 "label": "다음 Turn",
                 "description": "열린 채팅에서 다음 프롬프트로 스크롤하고, 마지막 프롬프트를 지나면 맨 끝으로 가요"
             },
+            "retryTurn": {
+                "label": "중단된 Turn 다시 시도",
+                "description": "도중에 끊긴 Turn을 다시 실행하고, 끝난 단계가 있으면 이어서 진행해요"
+            },
             "regenerateTitle": {
                 "label": "제목 다시 생성",
                 "description": "지금까지의 대화를 바탕으로 열린 채팅의 제목을 다시 지어요"

@@ -359,6 +359,7 @@
             "emptyHint": "Chưa cất gì. Nhấn {{key}} khi có tin nhắn trong ô nhập để cất nó."
         },
         "continueTurnMessage": "Tiếp tục",
+        "responseInterrupted": "Phản hồi bị gián đoạn. Nội dung ở trên có thể chưa đầy đủ; hãy gửi tin nhắn khác để tiếp tục.",
         "enterToContinue": "Nhấn Enter để tiếp tục, hoặc gõ tin nhắn",
         "loadSlow": "Vẫn đang tải cuộc trò chuyện này…",
         "loadFailed": "Không thể tải cuộc trò chuyện này",
@@ -2680,6 +2681,10 @@
             "nextTurn": {
                 "label": "Lượt tiếp theo",
                 "description": "Cuộn cuộc trò chuyện đang mở tới lời nhắc tiếp theo, hoặc qua cuối tới hết"
+            },
+            "retryTurn": {
+                "label": "Thử lại lượt bị gián đoạn",
+                "description": "Chạy lại lượt bị ngắt giữa chừng, tiếp tục từ các bước đã xong"
             },
             "regenerateTitle": {
                 "label": "Tạo lại tiêu đề",

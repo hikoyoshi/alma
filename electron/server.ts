@@ -1369,6 +1369,24 @@ function userIsAtDesk(): boolean {
     }
 }
 
+/**
+ * What a notification of this conversation is titled: whoever answers in the
+ * personal agent's main one (Alma, or the name she was given), the
+ * conversation's own title everywhere else (X: @T_t__biu). Go's
+ * notificationTitle.
+ */
+function notificationTitle(threadId: string): string {
+    if (getPersonalAgent()?.mainThreadId() !== threadId) {
+        return databaseService.getThreadById(threadId)?.title?.trim() || 'Alma';
+    }
+    try {
+        const row = databaseService.getSqlite()?.prepare('SELECT name FROM bots WHERE is_default = 1 LIMIT 1').get() as { name?: string } | undefined;
+        return row?.name?.trim() || 'Alma';
+    } catch {
+        return 'Alma';
+    }
+}
+
 function firePhoneReplyNotification(threadId: string, title: string, body: string): void {
     if (!mobilePush || !mobilePush.hasDevices) return;
     if (userIsAtDesk()) return;
@@ -1379,8 +1397,7 @@ function firePhoneReplyNotification(threadId: string, title: string, body: strin
 function firePhoneQuestionNotification(threadId: string, requestId: string, header: string, question: string): void {
     if (!mobilePush || !mobilePush.hasDevices) return;
     if (userIsAtDesk()) return;
-    const thread = databaseService.getThreadById(threadId);
-    const title = thread?.title?.trim() || 'Alma';
+    const title = notificationTitle(threadId);
     const body = [header.trim(), question.trim()].filter(Boolean).join(' — ') || 'Alma has a question for you';
     const frame = mobilePush.notify({ threadId, title, body, kind: 'question', data: { requestId } });
     if (frame) console.info('[QuestionNotification] phone push queued', { threadId, requestId });
@@ -1472,8 +1489,7 @@ function fireBackgroundReplyNotification(threadId: string, messageStorageId: str
         // Alma restating the reply she just sent (personal main chat): the
         // clients hide it, so nobody is buzzed for it either.
         if (getPersonalAgent()?.repeatOf(threadId, messageStorageId)) return;
-        const thread = databaseService.getThreadById(threadId);
-        const title = thread?.title?.trim() || 'Alma';
+        const title = notificationTitle(threadId);
 
         // The phone: a reply that finished while nobody was at this Mac. The
         // same text as the desktop toast, delivered through the relay + APNs.

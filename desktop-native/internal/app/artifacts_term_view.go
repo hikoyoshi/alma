@@ -260,6 +260,10 @@ func (a *App) artTermGrid(c *ui.Context, p *theme.Palette, s *artState, ss *artT
 	if g.Shortcut(ui.Ctrl, ui.KeyL) {
 		a.artTermInput(st, ss, m, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyL, Mods: ui.Ctrl, Time: c.Now()})
 	}
+	// F5 likewise, which runs a cut-off turn again (retry_key.go).
+	if k, ok := a.retryTurnFnKey(); ok && g.Shortcut(0, k) {
+		a.artTermInput(st, ss, m, ui.InputEvent{Kind: ui.InputKeyDown, Key: k, Time: c.Now()})
+	}
 	g.ContextMenu(func(m *ui.Menu) {
 		if m.Item(i18n.T("herdr.screen.copy", "Copy")).Disabled(ss.sel.empty()).Chosen() {
 			if txt := ss.selText(); txt != "" {

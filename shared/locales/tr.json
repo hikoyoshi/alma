@@ -1015,7 +1015,8 @@
         "voice": {
             "pause": "Duraklat",
             "play": "Oynat"
-        }
+        },
+        "responseInterrupted": "Yanıt kesildi. Yukarıdaki içerik eksik olabilir; devam etmek için yeni bir mesaj gönderin."
     },
     "reasoning": {
         "thinking": "Düşünüyor...",
@@ -2761,6 +2762,10 @@
                 "backspaceToClear": "Kayıt sırasında kısayolu temizlemek için Backspace veya Delete'ye basın",
                 "systemShortcuts": "Bazı sistem kısayolları mevcut olmayabilir veya geçersiz kılınabilir",
                 "jumpToChat": "{{first}}–{{last}} kenar çubuğundaki ilk dokuzu sohbeti açar"
+            },
+            "retryTurn": {
+                "label": "Kesilen turu yeniden dene",
+                "description": "Yarıda kesilen turu yeniden çalıştır, biten adımlardan devam et"
             }
         },
         "advanced": {

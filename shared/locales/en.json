@@ -2685,6 +2685,10 @@
                 "label": "Next Turn",
                 "description": "Scroll the open thread to the next prompt, or past the last to the end"
             },
+            "retryTurn": {
+                "label": "Retry interrupted turn",
+                "description": "Run a turn that was cut off again, going on from the steps it finished"
+            },
             "regenerateTitle": {
                 "label": "Regenerate Title",
                 "description": "Name the open thread again from its conversation as it stands now"
