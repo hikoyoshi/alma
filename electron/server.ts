@@ -395,7 +395,7 @@ import { extractTrailingAcpNotices, setAcpPendingNotices } from './acp-system-pr
 import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { acpSummaryLanguageModelV3 } from './acp-summary-model';
 import { handoffGoTurn } from './go-turn-handoff';
-import { resolveAcpLaunch, buildAcpEnv, getAcpInstallHint, acpInitTimeoutMs, purgeAcpNpxCache, codexAcpAuthMethodId, isAgyCommand, acpAgentModelId, acpAgentKeyEnv, acpAuthMethodFor, withAcpUserEnv } from './acp-launch';
+import { resolveAcpLaunch, buildAcpEnv, getAcpInstallHint, acpInitTimeoutMs, purgeAcpNpxCache, codexKeyLaunch, isAgyCommand, acpAgentModelId, acpAgentKeyEnv, acpAuthMethodFor, withAcpUserEnv } from './acp-launch';
 import { AcpAgentSpawnError, acpErrorMessage, acpStartupFailureText, acpStreamError, watchAcpAgentExit } from './acp-startup-error';
 import { claudeCodeExecutableOverrides } from './acp-claude-executable';
 import { disposeAcpProvider } from './acp-dispose';
@@ -581,7 +581,7 @@ import { embedderOf, fetchMagpieEmbedders, storedEmbeds } from './magpie-embedde
 import { applyGatewayModelHints, firstOfEachId, gatewayListHeaders, gatewayModelApiFormat, gatewayModelName, isMagpieProvider, resolveCustomApiFormat } from './gateway-model-hints';
 import { modelDisplayName } from './model-display-name';
 import { imagePromptOf } from './image-prompt';
-import { startGatewayLimitsRefresh } from './gateway-limits-refresh';
+import { magpieProviderChanged, startGatewayLimitsRefresh } from './gateway-limits-refresh';
 import { withInferredReasoningLevels } from './reasoning-levels';
 import { DEEPSEEK_REASONING_LEVELS, createDeepSeekLanguageModel } from './deepseek-language-model';
 import { withUniversalMultimodalInput } from './multimodal-input';
@@ -11058,6 +11058,7 @@ Write it in the same language as the user's message (or the agent's reply if the
 
             // Broadcast provider creation to all connected clients
             this.broadcastProviderSync('provider_created', newProvider);
+            magpieProviderChanged(newProvider);
 
             res.status(201).json(publicProvider(newProvider));
         } catch (error) {
@@ -11112,6 +11113,7 @@ Write it in the same language as the user's message (or the agent's reply if the
 
             // Broadcast provider update to all connected clients
             this.broadcastProviderSync('provider_updated', updatedProvider);
+            magpieProviderChanged(updatedProvider);
 
             res.json(publicProvider(updatedProvider));
         } catch (error) {
@@ -11201,38 +11203,24 @@ Write it in the same language as the user's message (or the agent's reply if the
                                     OPENAI_BASE_URL: linkedProv.baseURL || 'https://api.openai.com/v1',
                                 };
                             }
-                        } else {
-                            // No linked provider — try reading key from ~/.codex/auth.json
-                            try {
-                                const codexAuthPath = path.join(os.homedir(), '.codex', 'auth.json');
-                                if (fs.existsSync(codexAuthPath)) {
-                                    const codexAuth = JSON.parse(fs.readFileSync(codexAuthPath, 'utf-8'));
-                                    const codexKey = codexAuth.OPENAI_API_KEY || codexAuth.CODEX_API_KEY;
-                                    if (codexKey) {
-                                        (acpOptions as unknown as Record<string, unknown>).authMethodId = codexAuth.CODEX_API_KEY
-                                            ? 'codex-api-key'
-                                            : 'openai-api-key';
-                                        (acpOptions as unknown as Record<string, unknown>).env = {
-                                            ...(codexAuth.OPENAI_API_KEY ? { OPENAI_API_KEY: codexAuth.OPENAI_API_KEY } : {}),
-                                            ...(codexAuth.CODEX_API_KEY ? { CODEX_API_KEY: codexAuth.CODEX_API_KEY } : {}),
-                                        };
-                                    }
-                                }
-                            } catch {
-                                // Ignore - will fall through to timeout with helpful error
-                            }
                         }
+                        // Not linked: Codex runs on its own login. A key in ~/.codex/auth.json needs
+                        // no sign-in, and one would write over the ChatGPT login beside it.
                     } else if (acpAuthMethodFor(provider.acpCommand, provider.acpAuthMethodId)) {
                         (acpOptions as unknown as Record<string, unknown>).authMethodId = acpAuthMethodFor(provider.acpCommand, provider.acpAuthMethodId);
                     }
                     // Augment the env with PATH / isolated npm cache (for the npx fallback)
                     // on top of any auth env set above, so an un-installed agent still launches.
-                    (acpOptions as unknown as Record<string, unknown>).authMethodId = codexAcpAuthMethodId(
+                    const testKey = codexKeyLaunch(
+                        !!provider.acpApiProviderId,
                         (acpOptions as unknown as Record<string, unknown>).authMethodId as string | undefined,
                         resolvedSpawn.command,
-                        resolvedSpawn.args
+                        resolvedSpawn.args,
+                        withAcpUserEnv((acpOptions as unknown as Record<string, unknown>).env as Record<string, string | undefined> | undefined, provider.acpEnv)
                     );
-                    const testApiEnv = withAcpUserEnv((acpOptions as unknown as Record<string, unknown>).env as Record<string, string | undefined> | undefined, provider.acpEnv);
+                    (acpOptions as unknown as Record<string, unknown>).authMethodId = testKey.authMethodId;
+                    (acpOptions as unknown as Record<string, unknown>).args = testKey.args;
+                    const testApiEnv = testKey.env;
                     (acpOptions as unknown as Record<string, unknown>).env = {
                         ...buildAcpEnv(resolvedSpawn.command, testApiEnv, resolvedSpawn.args),
                         ...(await claudeCodeExecutableOverrides(resolvedSpawn.command, resolvedSpawn.args, { env: testApiEnv })),
@@ -12561,7 +12549,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                                     .filter((item): item is { id: string } => typeof item?.id === 'string' && item.id.length > 0)
                                     .map(async item => {
                                         // A model the gateway passes Responses through for goes on Responses (resolveCustomApiFormat).
-                                        const apiFormat = provider.apiFormat === 'anthropic' ? undefined : gatewayModelApiFormat(item);
+                                        const apiFormat = provider.apiFormat === 'anthropic' ? undefined : gatewayModelApiFormat(item, { magpie: isMagpieProvider(provider) });
                                         return {
                                             id: item.id,
                                             name: gatewayModelName(item, item.id),
@@ -12945,10 +12933,7 @@ Write it in the same language as the user's message (or the agent's reply if the
                                 }
                             }
                         } else if (provider.acpCommand === 'codex-acp') {
-                            // Codex ACP requires authentication via authMethodId + env vars.
-                            // Without auth, session/new hangs indefinitely causing timeout.
-                            // Interactive auth methods (e.g. "chatgpt" OAuth) cannot work headless,
-                            // so we always use "openai-api-key" with the key from linked provider or ~/.codex/auth.json.
+                            // A linked provider's key goes along with the launch (codexKeyLaunch).
                             if (provider.acpApiProviderId) {
                                 const linkedProv = databaseService.getProviderByIdFromDatabaseOnly(provider.acpApiProviderId);
                                 if (linkedProv?.apiKey) {
@@ -12958,28 +12943,9 @@ Write it in the same language as the user's message (or the agent's reply if the
                                         OPENAI_BASE_URL: linkedProv.baseURL || 'https://api.openai.com/v1',
                                     };
                                 }
-                            } else {
-                                // No linked provider — try reading key from ~/.codex/auth.json
-                                try {
-                                    const codexAuthPath = path.join(os.homedir(), '.codex', 'auth.json');
-                                    if (fs.existsSync(codexAuthPath)) {
-                                        const codexAuth = JSON.parse(fs.readFileSync(codexAuthPath, 'utf-8'));
-                                        const codexKey = codexAuth.OPENAI_API_KEY || codexAuth.CODEX_API_KEY;
-                                        if (codexKey) {
-                                            console.log('[ACP] Using API key from ~/.codex/auth.json for model discovery');
-                                            (acpDiscoverOptions as unknown as Record<string, unknown>).authMethodId = codexAuth.CODEX_API_KEY
-                                                ? 'codex-api-key'
-                                                : 'openai-api-key';
-                                            (acpDiscoverOptions as unknown as Record<string, unknown>).env = {
-                                                ...(codexAuth.OPENAI_API_KEY ? { OPENAI_API_KEY: codexAuth.OPENAI_API_KEY } : {}),
-                                                ...(codexAuth.CODEX_API_KEY ? { CODEX_API_KEY: codexAuth.CODEX_API_KEY } : {}),
-                                            };
-                                        }
-                                    }
-                                } catch {
-                                    console.log('[ACP] Could not read ~/.codex/auth.json, skipping');
-                                }
                             }
+                            // Not linked: Codex runs on its own login. A key in ~/.codex/auth.json needs
+                            // no sign-in, and one would write over the ChatGPT login beside it.
                         } else if (acpAuthMethodFor(provider.acpCommand, provider.acpAuthMethodId)) {
                             // Other ACP agents: pass configured authMethodId
                             (acpDiscoverOptions as unknown as Record<string, unknown>).authMethodId = acpAuthMethodFor(provider.acpCommand, provider.acpAuthMethodId);
@@ -12989,16 +12955,19 @@ Write it in the same language as the user's message (or the agent's reply if the
                             const o = acpDiscoverOptions as unknown as Record<string, unknown>;
                             o.env = { ...((o.env as Record<string, string>) ?? {}), ...agentKeyEnv };
                         }
-                        // Zed's auth ids → the adapter's own (@agentclientprotocol/codex-acp).
                         const discoverOpts = acpDiscoverOptions as unknown as Record<string, unknown>;
-                        discoverOpts.authMethodId = codexAcpAuthMethodId(
+                        const discoverKey = codexKeyLaunch(
+                            !!provider.acpApiProviderId,
                             discoverOpts.authMethodId as string | undefined,
                             resolvedSpawn.command,
-                            resolvedSpawn.args
+                            resolvedSpawn.args,
+                            withAcpUserEnv(discoverOpts.env as Record<string, string | undefined> | undefined, provider.acpEnv)
                         );
+                        discoverOpts.authMethodId = discoverKey.authMethodId;
+                        discoverOpts.args = discoverKey.args;
                         // Augment env with PATH / isolated npm cache (for the npx fallback)
                         // on top of any auth env set above.
-                        const discoverApiEnv = withAcpUserEnv((acpDiscoverOptions as unknown as Record<string, unknown>).env as Record<string, string | undefined> | undefined, provider.acpEnv);
+                        const discoverApiEnv = discoverKey.env;
                         (acpDiscoverOptions as unknown as Record<string, unknown>).env = {
                             ...buildAcpEnv(resolvedSpawn.command, discoverApiEnv, resolvedSpawn.args),
                             ...(await claudeCodeExecutableOverrides(resolvedSpawn.command, resolvedSpawn.args, { env: discoverApiEnv })),
@@ -13490,6 +13459,7 @@ Write it in the same language as the user's message (or the agent's reply if the
 
             // Broadcast provider update to all connected clients
             this.broadcastProviderSync('provider_updated', updatedProvider);
+            magpieProviderChanged(updatedProvider);
 
             res.json(publicProvider(updatedProvider));
         } catch (error) {
@@ -13634,7 +13604,11 @@ Write it in the same language as the user's message (or the agent's reply if the
                     // Path-based routing: /proxy/{providerId}/v1/responses
                     // Use proxy base URL; the proxy will forward to the linked provider.
                     apiProviderEnv = {
-                        OPENAI_BASE_URL: `http://localhost:${this.port}/proxy/${linkedProvider.id}`,
+                        // An SSH project's Codex can't reach the proxy here.
+                        OPENAI_BASE_URL:
+                            workspacePath && remoteHostService.resolveHostIdForPath(workspacePath)
+                                ? baseURL
+                                : `http://localhost:${this.port}/proxy/${linkedProvider.id}`,
                         // Special-case Copilot: it needs a short-lived OAuth token, not the stored "apiKey" field.
                         OPENAI_API_KEY:
                             linkedProvider.type === 'copilot'
@@ -13659,7 +13633,7 @@ Write it in the same language as the user's message (or the agent's reply if the
         if (apiProviderEnv) {
             // When using external API providers:
             // - Claude Code ACP: skip authMethodId (uses ANTHROPIC_AUTH_TOKEN directly via env)
-            // - Codex ACP: set authMethodId to "openai-api-key" to use OPENAI_API_KEY env var
+            // - Codex ACP: the key goes along with the launch, no sign-in (codexKeyLaunch below)
             authMethodId = provider.acpCommand === 'codex-acp' ? 'openai-api-key' : undefined;
         } else {
             // Use the configured auth method
@@ -13692,16 +13666,16 @@ Write it in the same language as the user's message (or the agent's reply if the
         }
 
         const resolvedSpawn = resolveAcpSpawn(provider.acpCommand, provider.acpArgs || []);
+        const keyed = codexKeyLaunch(!!codexLinkedProviderId, authMethodId, resolvedSpawn.command, resolvedSpawn.args, apiProviderEnv);
         return {
             command: resolvedSpawn.command,
-            args: resolvedSpawn.args,
+            args: keyed.args,
             cwd: workspacePath || process.cwd(),
             agent: { command: provider.acpCommand, args: provider.acpArgs || [] },
             additionalDirectories: workspacePath ? additionalPathsForWorkspacePath(workspacePath) : undefined,
             mcpServers,
-            // Zed's auth ids → the adapter's own (@agentclientprotocol/codex-acp).
-            authMethodId: codexAcpAuthMethodId(authMethodId, resolvedSpawn.command, resolvedSpawn.args),
-            apiProviderEnv,
+            authMethodId: keyed.authMethodId,
+            apiProviderEnv: keyed.env,
             // Store linked provider ID and target model for proxy
             linkedProviderId: codexLinkedProviderId,
             targetModelId: actualTargetModelId,
@@ -30686,6 +30660,7 @@ ${memoryList}`;
                     command: launch.command,
                     args: launch.args,
                     spawnCwd: launch.spawnCwd,
+                    stdinFirst: launch.stdinFirst,
                     mcpServers: convertMcpServersToACPFormat(config.mcpServers, { local: !launch.remote }),
                 } as unknown as Record<string, unknown>,
                 acpCommand: provider.acpCommand ?? undefined,
