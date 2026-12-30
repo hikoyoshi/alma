@@ -25,8 +25,11 @@ import (
 func (a *App) artPreview(c *ui.Context, p *theme.Palette, s *artState) {
 	st := &s.files
 	v := &st.view
+	if len(st.openTabs) > 0 {
+		a.artDocTabStrip(c, p, s)
+	}
 	if v.path == "" {
-		if s.explorerCollapsed {
+		if s.explorerCollapsed && s.wsID != "" {
 			ui.Row(c.Key("art-pv-bar")).Height(26).Shrink(0).FillWidth().Padding(0, 6.5).AlignItems(ui.Center).
 				BorderWidth(0, 0, 1, 0).BorderColor(p.Border).Children(func() {
 				if (artFIBtn{size: 19.5, radius: radiusSm, icon: 13, fg: p.MutedForeground, hoverFg: p.Foreground}).
@@ -38,6 +41,13 @@ func (a *App) artPreview(c *ui.Context, p *theme.Palette, s *artState) {
 		artCentered(c.Key("art-pv-empty"), func() {
 			ui.Text(c, i18n.T("artifactsUi.selectFileToPreview", "Select a file to preview")).FontSize(textSm).
 				LineHeight(lhSm).TextColor(p.MutedForeground).Unselectable()
+			if !webBuild {
+				if mgBtn(c.Key("pv-empty-open-md"), p, btnOpt{V: btnOutlineSm, Icon: artFIFileText,
+					Label: i18n.T("artifactsUi.openMarkdownFile", "Open Markdown File")}).
+					Margin(10, 0, 0, 0).Clicked() {
+					a.artPickMarkdownFiles()
+				}
+			}
 		})
 		return
 	}
@@ -172,13 +182,14 @@ func (a *App) artPreviewHeader(c *ui.Context, p *theme.Palette, s *artState) {
 	btn := artFIBtn{size: 16.25, radius: radiusXs, icon: 11.375, fg: p.MutedForeground, hoverFg: p.Foreground}
 	ui.Row(c.Key("art-pv-head")).Height(26).Shrink(0).FillWidth().Padding(0, 9.75).Gap(6.5).AlignItems(ui.Center).
 		Background(a.c1ArtHeadBg(p, v)).BorderWidth(0, 0, 1, 0).BorderColor(p.Border).Clip().Children(func() {
-		if s.explorerCollapsed {
+		if s.explorerCollapsed && s.wsID != "" {
 			if btn.build(c.Key("pv-open-ex"), p, artFIPanelLeftOpen, i18n.T("artifactsUi.showExplorer", "Show explorer")).Clicked() {
 				a.artSetExplorerCollapsed(s, false)
 			}
 		}
-		ui.Text(c, c1ArtShowPath(v.path)).Font(theme.FontMono).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground).
-			SingleLine().Grow(1).Shrink(1).MinWidth(0).Ellipsis("…").Tooltip(v.path)
+		displayPath := strings.TrimPrefix(v.path, "inline:")
+		ui.Text(c, c1ArtShowPath(displayPath)).Font(theme.FontMono).FontSize(textXs).LineHeight(lhXs).TextColor(p.MutedForeground).
+			SingleLine().Grow(1).Shrink(1).MinWidth(0).Ellipsis("…").Tooltip(displayPath)
 		a.c1ArtHeadBadges(c, p, v) // c1_art_view.go: Writing, External
 		ready := v.content != nil && !v.missing && !v.loading
 		if md && ready && !st.editing {
@@ -187,7 +198,8 @@ func (a *App) artPreviewHeader(c *ui.Context, p *theme.Palette, s *artState) {
 				a.mdoButton(c, p, st, btn) // i955_outline.go
 			}
 		}
-		if md && ready && s.wsID != "" && a.c1ArtEditable(v) {
+		canEdit := md && ready && a.c1ArtEditable(v) && (s.wsID != "" || (!webBuild && c1ArtIsAbs(v.path)))
+		if canEdit {
 			if st.editing {
 				if st.saveErr != "" {
 					ui.Text(c, st.saveErr).FontSize(11).TextColor(p.Destructive).MaxWidth(220).NoWrap().Ellipsis("…").Shrink(0)
@@ -238,7 +250,7 @@ func (a *App) artPreviewHeader(c *ui.Context, p *theme.Palette, s *artState) {
 				}
 			}
 		}
-		if !st.editing && !v.missing && a.c1ArtInWorkspace(v) {
+		if !st.editing && !v.missing && !v.inline && s.wsID != "" && a.c1ArtInWorkspace(v) {
 			if btn.build(c.Key("pv-locate"), p, artFILocateFixed, i18n.T("artifactsUi.locateInExplorer", "Locate in file tree")).Clicked() {
 				a.artRevealPath(s, v.path)
 			}
@@ -253,7 +265,7 @@ func (a *App) artPreviewHeader(c *ui.Context, p *theme.Palette, s *artState) {
 				artPrefSet("alma.filePreview.wordWrap", st.wrap)
 			}
 		}
-		if artIsHTML(v.path) && !st.editing && !v.missing && !a.c1ArtViewStreaming(v) && (!a.c1ArtInWorkspace(v) || s.wsID != "") {
+		if artIsHTML(v.path) && !st.editing && !v.missing && !v.inline && !a.c1ArtViewStreaming(v) && (!a.c1ArtInWorkspace(v) || s.wsID != "") {
 			if btn.build(c.Key("pv-globe"), p, artFIGlobe, i18n.T("artifactsUi.openInBuiltInBrowser", "Open in built-in browser")).Clicked() {
 				if !a.c1ArtInWorkspace(v) { // a page outside the workspace: its own folder served (Discord, Lifesign)
 					a.artOpenAbsHTML(v.path)
@@ -263,18 +275,18 @@ func (a *App) artPreviewHeader(c *ui.Context, p *theme.Palette, s *artState) {
 				}
 			}
 		}
-		if webFileUI && !st.editing && !v.missing && v.path != "" && v.kind != artKindDir {
+		if webFileUI && !st.editing && !v.missing && !v.inline && v.path != "" && v.kind != artKindDir {
 			if btn.build(c.Key("pv-download"), p, apIDownload, webDownloadLabel()).Clicked() {
 				a.webDownloadArtFile(s, v.path)
 			}
-		} else if a.artCanReveal(s) && w1ShowReveal(s, v, st.editing) && (!a.artWorkspaceIsRemote(s) || (v.kind != artKindDir && !artIsBundleExt(v.path))) { // FilePreview: revealTarget && !isEditing && !missing
+		} else if !v.inline && a.artCanReveal(s) && w1ShowReveal(s, v, st.editing) && (!a.artWorkspaceIsRemote(s) || (v.kind != artKindDir && !artIsBundleExt(v.path))) { // FilePreview: revealTarget && !isEditing && !missing
 			if btn.build(c.Key("pv-reveal"), p, artFIFolderOpen, artRevealLabel()).Clicked() {
 				a.c1ArtReveal(s, v.path)
 			}
 		}
 		if !st.editing {
 			if btn.build(c.Key("pv-close"), p, artFIX, i18n.T("artifactsUi.closeFile", "Close file")).Clicked() {
-				a.artUserCloseFile(s)
+				a.artCloseOpenTab(s, v.path)
 			}
 		}
 	})
@@ -317,14 +329,39 @@ func (a *App) artMdSegment(c *ui.Context, p *theme.Palette, s *artState) {
 	pill.end(c, row)
 }
 
-// artSaveDraft writes the draft back.
+// artSaveDraft writes the draft back (workspace API or direct local file for external .md files).
 func (a *App) artSaveDraft(s *artState) {
 	st := &s.files
-	if st.saving || s.cl(a) == nil {
+	if st.saving || st.view.inline {
+		return
+	}
+	pth, draft := st.view.path, st.draft
+	if !webBuild && !a.artWorkspaceIsRemote(s) && c1ArtIsAbs(pth) {
+		st.saving, st.saveErr = true, ""
+		go func() {
+			err := artWriteLocalFile(pth, draft)
+			a.update(func() {
+				st.saving = false
+				if err != nil {
+					st.saveErr = err.Error()
+					return
+				}
+				st.editing = false
+				if st.view.path == pth && st.view.content != nil {
+					cp := *st.view.content
+					cp.Content = draft
+					cp.Size = int64(len(draft))
+					st.view.content = &cp
+				}
+			})
+		}()
+		return
+	}
+	if s.cl(a) == nil {
 		return
 	}
 	st.saving, st.saveErr = true, ""
-	c, id, pth, draft := s.cl(a), s.wsID, st.view.path, st.draft
+	c, id := s.cl(a), s.wsID
 	go func() {
 		ctx, cancel := context.WithTimeout(artCtx(a), 30*time.Second)
 		defer cancel()

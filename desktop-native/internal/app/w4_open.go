@@ -16,16 +16,21 @@ import (
 )
 
 // w4OpenFileRefLive opens raw in the dock's Files preview, re-reading the
-// tree once when it lags; anything else ('no-workspace', 'not-found') runs
-// fallback on the UI thread instead of the not-found toast.
+// tree once when it lags; when no workspace is bound or the file lives outside
+// the workspace, local previewable files (including .md/.markdown/.mdx) open
+// directly in a right-side tab instead of falling back to the OS viewer.
 func (a *App) w4OpenFileRefLive(raw string, fallback func()) {
 	defer pathsPatient()() // slow_paths.go
 	s := a.artS()
-	if s.wsID == "" {
+	if _, dir := a.tsLocalPath(s, raw); dir {
 		fallback()
 		return
 	}
-	if _, dir := a.tsLocalPath(s, raw); dir {
+	if s.wsID == "" {
+		if abs := a.artCanOpenDirectFile(s, raw); abs != "" {
+			a.artOpenMarkdownTab(abs)
+			return
+		}
 		fallback()
 		return
 	}
@@ -35,6 +40,10 @@ func (a *App) w4OpenFileRefLive(raw string, fallback func()) {
 	}
 	c := a.client
 	if c == nil {
+		if abs := a.artCanOpenDirectFile(s, raw); abs != "" {
+			a.artOpenMarkdownTab(abs)
+			return
+		}
 		fallback()
 		return
 	}
@@ -52,6 +61,10 @@ func (a *App) w4OpenFileRefLive(raw string, fallback func()) {
 					a.tsOpenFile(s, p)
 					return
 				}
+			}
+			if abs := a.artCanOpenDirectFile(s, raw); abs != "" {
+				a.artOpenMarkdownTab(abs)
+				return
 			}
 			fallback()
 		})

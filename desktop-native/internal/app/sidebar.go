@@ -81,8 +81,14 @@ func (a *App) sbFooterPad(c *ui.Context, p *theme.Palette, border ui.Color, pad 
 		a.palMoreMenu(c, p, more)
 		a.sbSettingsButton(c, p)
 		a.sbThemeToggleButton(c, p)
-		f.need += 2 * (iconBtn + 2)
-		f.icons += 2 * (iconBtn + 2)
+		if !webBuild {
+			a.sbOpenMdButton(c, p)
+			f.need += 3 * (iconBtn + 2)
+			f.icons += 3 * (iconBtn + 2)
+		} else {
+			f.need += 2 * (iconBtn + 2)
+			f.icons += 2 * (iconBtn + 2)
+		}
 		a.sxSettingsChip(c, p) // SettingsWindowChip ml-1 (sx_sidebar.go)
 		a.ux28Pill(c, p)       // ux28_snooze.go: Snoozed N
 		a.bgRunPill(c, p)      // ux_bg_runs.go: Background N
@@ -102,6 +108,28 @@ func (a *App) sbFooterPad(c *ui.Context, p *theme.Palette, border ui.Color, pad 
 		a.sbmoPluginBadge(c, p)
 	})
 	f.end(a, c)
+}
+
+// sbOpenMdButton opens local Markdown (.md) files directly in a right-side tab.
+func (a *App) sbOpenMdButton(c *ui.Context, p *theme.Palette) {
+	tip := i18n.T("artifactsUi.openMarkdownShortcut", "Open Markdown file ({{shortcut}})", "shortcut", artOpenShortcutLabel())
+	b := ui.ButtonBase(c.Key("sb-foot-open-md")).Size(iconBtn, iconBtn).MarginStart(2).Radius(8.125).
+		Label(tip).Tooltip(tip).Justify(ui.Center).AlignItems(ui.Center)
+	hovered := b.Hovered()
+	if hovered {
+		b.Background(p.Muted.Alpha(0.5))
+	}
+	b.Transition(colorFade(hoverDuration))
+	fg := p.MutedForeground
+	if hovered {
+		fg = p.Foreground
+	}
+	b.Children(func() {
+		ui.Icon(c, artFIFileText).Size(iconSize, iconSize).TextColor(fg)
+	})
+	if b.Clicked() {
+		a.artPickMarkdownFiles()
+	}
 }
 
 // sbSettingsButton is an always-visible Settings button in the sidebar footer

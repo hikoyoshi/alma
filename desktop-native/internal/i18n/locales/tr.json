@@ -5897,6 +5897,11 @@
         "noProject": "Önce bir proje içinde sohbet açın"
     },
     "artifactsUi": {
+        "openMarkdownFile": "Markdown Dosyası Aç",
+        "openMarkdownShortcut": "Markdown dosyası aç ({{shortcut}})",
+        "markdownFilesFilter": "Markdown Dosyaları",
+        "allFilesFilter": "Tüm Dosyalar",
+        "openInSideTab": "Sekmede aç",
         "outline": "Özet",
         "dockFill": "Pencereyi doldur",
         "dockRestore": "Geri yükle",

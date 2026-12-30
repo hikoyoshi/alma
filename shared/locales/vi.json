@@ -5880,6 +5880,11 @@
         "noProject": "Hãy mở một cuộc trò chuyện trong dự án trước"
     },
     "artifactsUi": {
+        "openMarkdownFile": "Mở tệp Markdown",
+        "openMarkdownShortcut": "Mở tệp Markdown ({{shortcut}})",
+        "markdownFilesFilter": "Tệp Markdown",
+        "allFilesFilter": "Tất cả tệp",
+        "openInSideTab": "Mở trong thẻ",
         "outline": "Dàn ý",
         "dockFill": "Phủ kín cửa sổ",
         "dockRestore": "Khôi phục",

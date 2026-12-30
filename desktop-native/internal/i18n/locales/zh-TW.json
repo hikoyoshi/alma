@@ -5908,6 +5908,11 @@
         "noProject": "請先開啟一個專案裡的對話"
     },
     "artifactsUi": {
+        "openMarkdownFile": "開啟 Markdown 檔案",
+        "openMarkdownShortcut": "開啟 Markdown 檔案 ({{shortcut}})",
+        "markdownFilesFilter": "Markdown 檔案",
+        "allFilesFilter": "所有檔案",
+        "openInSideTab": "在右側分頁開啟",
         "outline": "目錄",
         "dockFill": "鋪滿視窗",
         "dockRestore": "還原",

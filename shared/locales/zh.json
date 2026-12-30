@@ -5975,6 +5975,11 @@
         "noProject": "请先打开一个项目里的对话"
     },
     "artifactsUi": {
+        "openMarkdownFile": "打开 Markdown 文件",
+        "openMarkdownShortcut": "打开 Markdown 文件 ({{shortcut}})",
+        "markdownFilesFilter": "Markdown 文件",
+        "allFilesFilter": "所有文件",
+        "openInSideTab": "在右侧标签页打开",
         "outline": "目录",
         "dockFill": "铺满窗口",
         "dockRestore": "还原",

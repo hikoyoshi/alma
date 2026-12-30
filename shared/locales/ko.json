@@ -5921,6 +5921,11 @@
         "noProject": "먼저 프로젝트에서 채팅을 여세요"
     },
     "artifactsUi": {
+        "openMarkdownFile": "Markdown 파일 열기",
+        "openMarkdownShortcut": "Markdown 파일 열기 ({{shortcut}})",
+        "markdownFilesFilter": "Markdown 파일",
+        "allFilesFilter": "모든 파일",
+        "openInSideTab": "오른쪽 탭에서 열기",
         "outline": "개요",
         "dockFill": "창에 꽉 채우기",
         "dockRestore": "복원",

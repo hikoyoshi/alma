@@ -455,16 +455,19 @@ func (a *App) cmpAttChip(c *ui.Context, p *theme.Palette, key string, at *cmpAtt
 		return
 	}
 	view := ux25AttViewable(at) // ux25_queuepics.go
-	if view {
+	inlinePreview := !preview && strings.HasPrefix(at.dataURL, "data:") && (artIsMarkdown(at.name) || artPreviewKind(at.name) == artKindText)
+	if view || preview || inlinePreview {
 		chip.Cursor(ui.CursorPointer)
 	}
 	if chip.Clicked() && view {
 		a.ux25AttOpen(c, key, at)
 	}
 	if chip.Clicked() && preview {
-		// The artifact sidebar's file preview belongs to the side panel; open
-		// the file with the system until that panel lands here.
-		a.w4OpenDocChip(at.filePath) // w4_open.go: sidebar preview, else the system viewer
+		a.w4OpenDocChip(at.filePath) // w4_open.go: right-side tab preview, else system viewer
+	} else if chip.Clicked() && inlinePreview {
+		if b, err := msgFetchImage(a.ctx, nil, at.dataURL, ""); err == nil {
+			a.artOpenInlineMarkdownTab(at.name, string(b))
+		}
 	}
 }
 

@@ -838,10 +838,14 @@ func (a *App) botIMFile(c *ui.Context, p *theme.Palette, pt *api.Part, fg ui.Col
 	// (msgFilePart); a data: file has the Download button. Before, the chip
 	// did nothing (Discord: fan).
 	row := ui.Row(c.Key("im-file")).Gap(8).AlignItems(ui.Center)
+	inlineText := strings.HasPrefix(pt.URL, "data:") && (artIsMarkdown(name) || artPreviewKind(name) == artKindText)
 	if w4IsGalleryAttachment(pt.URL) {
 		a.w4AttachmentCard(pt.URL, row) // w4_open.go
 		a.ux59DragAttachment(row, pt.URL)
+	} else if inlineText {
+		row.Cursor(ui.CursorPointer).Tooltip(i18n.T("chat.endResource.reviewInSidebar", "Preview in sidebar"))
 	}
+	dlClicked := false
 	row.Children(func() {
 		ui.Box(c.Key("ic")).Padding(5.5).Radius(radiusSm).Background(chip).Children(func() {
 			ui.Icon(c, msgFileIcon(msgFileKind(name))).Size(15, 15).TextColor(meta)
@@ -866,10 +870,16 @@ func (a *App) botIMFile(c *ui.Context, p *theme.Palette, pt *api.Part, fg ui.Col
 			ink = fadeColor(b, fgKey{}, ink, hoverDuration)
 			b.Children(func() { ui.Icon(c, apIDownload).Size(16, 16).TextColor(ink) })
 			if b.Clicked() {
+				dlClicked = true
 				if data, err := msgFetchImage(a.ctx, a.client, pt.URL, ""); err == nil {
 					a.cvTeamLightboxDownload(&cvTeamLbImg{filename: name}, data)
 				}
 			}
 		}
 	})
+	if inlineText && !dlClicked && row.Clicked() {
+		if data, err := msgFetchImage(a.ctx, a.client, pt.URL, ""); err == nil {
+			a.artOpenInlineMarkdownTab(name, string(data))
+		}
+	}
 }

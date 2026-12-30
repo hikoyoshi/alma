@@ -503,7 +503,9 @@ func (a *App) artThreadSwitch() {
 	}
 	s.lastCurrent = a.current
 	if a.current == "" {
-		s.open, s.contentVisible, s.contentAt, s.contentFlip = false, false, time.Time{}, false
+		if !s.hasOpenDocTabs() {
+			s.open, s.contentVisible, s.contentAt, s.contentFlip = false, false, time.Time{}, false
+		}
 		return
 	}
 	if artThreadPinned(a.current) {

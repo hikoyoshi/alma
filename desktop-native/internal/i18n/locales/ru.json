@@ -5946,6 +5946,11 @@
         "noProject": "Сначала откройте чат в проекте"
     },
     "artifactsUi": {
+        "openMarkdownFile": "Открыть файл Markdown",
+        "openMarkdownShortcut": "Открыть файл Markdown ({{shortcut}})",
+        "markdownFilesFilter": "Файлы Markdown",
+        "allFilesFilter": "Все файлы",
+        "openInSideTab": "Открыть во вкладке",
         "outline": "Оглавление",
         "dockFill": "Заполнить окно",
         "dockRestore": "Восстановить",

@@ -5984,6 +5984,11 @@
         "noProject": "Open a chat in a project first"
     },
     "artifactsUi": {
+        "openMarkdownFile": "Open Markdown File",
+        "openMarkdownShortcut": "Open Markdown file ({{shortcut}})",
+        "markdownFilesFilter": "Markdown Files",
+        "allFilesFilter": "All Files",
+        "openInSideTab": "Open in tab",
         "outline": "Outline",
         "dockFill": "Fill the window",
         "dockRestore": "Restore",

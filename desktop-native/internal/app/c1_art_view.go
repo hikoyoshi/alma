@@ -28,15 +28,24 @@ import (
 )
 
 // c1ArtLoadExternal loads an absolute path (getAbsoluteFileContent /
-// getAbsoluteBinaryUrl). It reports whether it took the load.
+// getAbsoluteBinaryUrl), with a direct local disk fallback on desktop builds so
+// local .md and text files always open reliably even without a workspace or
+// while the backend is busy. It reports whether it took the load.
 func (a *App) c1ArtLoadExternal(s *artState, path string, seq int) bool {
+	if !c1ArtIsAbs(path) {
+		return false
+	}
 	cl := s.cl(a)
-	if !c1ArtIsAbs(path) || cl == nil {
+	localDesktop := !webBuild && !a.artWorkspaceIsRemote(s)
+	if cl == nil && !localDesktop {
 		return false
 	}
 	v := &s.files.view
 	switch v.kind {
 	case artKindImage:
+		if cl == nil {
+			return false
+		}
 		go func() {
 			ctx, cancel := context.WithTimeout(artCtx(a), 30*time.Second)
 			defer cancel()
@@ -72,10 +81,22 @@ func (a *App) c1ArtLoadExternal(s *artState, path string, seq int) bool {
 			})
 		}()
 	case artKindText:
+		unlimited := v.unlimited
 		go func() {
-			ctx, cancel := context.WithTimeout(artCtx(a), 30*time.Second)
-			defer cancel()
-			fc, err := cl.ArtExternalFileContent(ctx, path)
+			var (
+				fc  *api.ArtFileContent
+				err error
+			)
+			if cl != nil {
+				ctx, cancel := context.WithTimeout(artCtx(a), 30*time.Second)
+				fc, err = cl.ArtExternalFileContent(ctx, path)
+				cancel()
+			}
+			if (cl == nil || (err != nil && !artNotFound(err) && !artIsDirErr(err))) && localDesktop {
+				if localFC, localErr := artReadLocalFallback(path, unlimited); localErr == nil || cl == nil {
+					fc, err = localFC, localErr
+				}
+			}
 			a.update(func() {
 				if v.seq != seq {
 					return
@@ -131,7 +152,7 @@ func (a *App) c1ArtHeadBadges(c *ui.Context, p *theme.Palette, v *artFileView) {
 	if c1ArtIsAbs(v.path) {
 		ui.Row(c.Key("c1-external")).Shrink(0).Gap(3.25).AlignItems(ui.Center).Padding(1.625, 4.875).Radius(999).
 			Border(1, p.Border.Alpha(0.6)).
-			Tooltip(i18n.T("artifactsUi.externalFileHint", "This file lives outside the project. The agent can read and change it, but it is not part of the project: it will not appear under @, and it cannot be edited here.")).
+			Tooltip(i18n.T("artifactsUi.externalFileHint", "This file lives outside the project. You can preview and edit it directly in this tab.")).
 			Children(func() {
 				ui.Icon(c, c1ArtIExternalLink).Size(8.125, 8.125).TextColor(p.MutedForeground)
 				ui.Text(c, i18n.T("artifactsUi.externalFile", "External")).FontSize(10).LineHeight(1.4) // m2: inherits 14px, not 15.TextColor(p.MutedForeground).NoWrap()
@@ -139,10 +160,16 @@ func (a *App) c1ArtHeadBadges(c *ui.Context, p *theme.Palette, v *artFileView) {
 	}
 }
 
-// c1ArtEditable is whether the header offers Edit: a workspace file not
-// being written.
+// c1ArtEditable is whether the header offers Edit: a workspace file or a local
+// desktop file not currently streaming and not inline-only.
 func (a *App) c1ArtEditable(v *artFileView) bool {
-	return !c1ArtIsAbs(v.path) && !a.c1ArtViewStreaming(v)
+	if a.c1ArtViewStreaming(v) || v.inline {
+		return false
+	}
+	if !c1ArtIsAbs(v.path) {
+		return true
+	}
+	return !webBuild && !a.artWorkspaceIsRemote(a.artS())
 }
 
 // c1ArtInWorkspace is whether locate and Open in Browser apply.

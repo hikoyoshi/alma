@@ -233,7 +233,7 @@ func (a *App) artDock(c *ui.Context, p *theme.Palette) {
 		s.contentVisible, s.contentAt = s.open, time.Time{}
 		c.Invalidate() // the title strip was drawn beside the dock before
 	}
-	open := s.open && a.artOwner() != ""
+	open := s.open && (a.artOwner() != "" || s.hasOpenDocTabs())
 	winW, _ := c.Size()
 	effW := a.artEffectiveWidth(winW)
 	minW := float32(0)
@@ -246,6 +246,7 @@ func (a *App) artDock(c *ui.Context, p *theme.Palette) {
 		}
 	}
 	box := ui.Column(c.Key("art-dock"))
+	a.artHandleDockFileDrop(box, s)
 	s.hovered = open && box.Hovered()
 	var w float32
 	switch {
@@ -320,7 +321,7 @@ func (a *App) artDock(c *ui.Context, p *theme.Palette) {
 				}
 				if !a.artReady() {
 					if !s.hd && ((s.tab == artTabOutputs || s.tab == artTabAgents) && a.artChatThread(s) != "" ||
-						s.tab == artTabFiles && (c1ArtIsAbs(s.files.pending) || c1ArtIsAbs(s.files.view.path)) ||
+						s.tab == artTabFiles && s.hasOpenDocTabs() ||
 						s.tab == artTabPreview && s.wsID == "" && len(a.bpWorkspace("").tabs) > 0) {
 						a.artContent(c, p, s)
 						return
@@ -377,8 +378,8 @@ func (a *App) artNoWorkspace(s *artState) bool {
 }
 
 // artNoWorkspaceView is the dock's empty state for a chat with no
-// workspace: it says so and offers the composer's Select Directory flow
-// (cmpWsPickDirectory) to bind one.
+// workspace: it says so and offers opening a Markdown file directly or
+// connecting a folder via the composer's Select Directory flow.
 func (a *App) artNoWorkspaceView(c *ui.Context, p *theme.Palette) {
 	w := a.cmpWs()
 	ui.Column(c.Key("art-no-workspace")).Grow(1).FillWidth().Shrink(1).MinHeight(0).MinWidth(0).
@@ -388,11 +389,19 @@ func (a *App) artNoWorkspaceView(c *ui.Context, p *theme.Palette) {
 			FontSize(14).LineHeight(1.35).FontWeight(600).TextColor(p.Foreground).TextAlign(ui.Center)
 		ui.Text(c, i18n.T("artifactsUi.noWorkspaceDetail", "This chat isn't connected to a folder. Choose one to browse files, see changes, and use the terminal.")).
 			FontSize(textSm).LineHeight(lhSm).TextColor(p.MutedForeground).TextAlign(ui.Center).MaxWidth(260)
-		if mgBtn(c.Key("art-no-workspace-pick"), p, btnOpt{V: btnOutlineSm, Icon: luFolder,
-			Label: i18n.T("artifactsUi.noWorkspaceAction", "Choose Folder…"), Disabled: w.picking}).
-			Margin(4, 0, 0, 0).Clicked() && !w.picking {
-			a.cmpWsPickDirectory(a.artOwner())
-		}
+		ui.Row(c.Key("art-no-workspace-acts")).Gap(8).Margin(6, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+			if !webBuild {
+				if mgBtn(c.Key("art-no-workspace-open-md"), p, btnOpt{V: btnPrimary, Sm: true, Icon: artFIFileText,
+					Label: i18n.T("artifactsUi.openMarkdownFile", "Open Markdown File")}).Clicked() {
+					a.artPickMarkdownFiles()
+				}
+			}
+			if mgBtn(c.Key("art-no-workspace-pick"), p, btnOpt{V: btnOutlineSm, Icon: luFolder,
+				Label: i18n.T("artifactsUi.noWorkspaceAction", "Choose Folder…"), Disabled: w.picking}).
+				Clicked() && !w.picking {
+				a.cmpWsPickDirectory(a.artOwner())
+			}
+		})
 	})
 }
 
@@ -977,5 +986,13 @@ func (a *App) artOpenAbsHTML(abs string) bool {
 // and the chat's file links).
 func (a *App) artOpenFile(path string) {
 	a.artOpen(artTabFiles)
-	a.artS().files.pending = a.c1ArtFilePath(strings.TrimPrefix(path, "./"))
+	s := a.artS()
+	dockPath := a.c1ArtFilePath(strings.TrimPrefix(path, "./"))
+	s.files.pending = dockPath
+	if dockPath != "" {
+		a.artEnsureOpenTab(s, dockPath)
+	}
+	if s.wsID == "" && c1ArtIsAbs(dockPath) {
+		a.artSetExplorerCollapsed(s, true)
+	}
 }

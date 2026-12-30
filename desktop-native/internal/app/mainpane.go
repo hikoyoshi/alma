@@ -128,6 +128,13 @@ func (a *App) home(c *ui.Context, p *theme.Palette) {
 		av, avCol = &defaultMantyAvatar, defaultMantyColor
 	}
 	host := a.w8HomeDrop(ui.Column(c)).Grow(1)
+	if files := host.DroppedFiles(); len(files) > 0 {
+		for _, f := range files {
+			if abs := a.artCanOpenDirectFile(a.artS(), f); abs != "" && artIsMarkdown(abs) {
+				a.artOpenMarkdownTab(abs)
+			}
+		}
+	}
 	host.AlignItems(ui.Center).Justify(ui.Center).Padding(w3Num(0.9, 0.9+fa7RetroGap), 26, 16, 26).Children(func() {
 		tip := i18n.T("main.customizeAvatarTooltip", "Click to customize {{name}}'s photo & name", "name", name)
 		avBtn := ui.ButtonBase(c.Key("home-manty-avatar")).Padding(4).Radius(999).AlignItems(ui.Center).Justify(ui.Center).

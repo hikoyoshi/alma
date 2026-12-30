@@ -521,12 +521,14 @@ func (a *App) msgFilePart(c *ui.Context, p *theme.Palette, ts *threadState, m *a
 			}
 		})
 	case strings.HasPrefix(pt.MediaType, "text/") || pt.MediaType == "application/json" && strings.HasPrefix(pt.URL, "data:"):
-		content := "Error reading file content"
+		fullContent := "Error reading file content"
+		readable := false
 		if b, err := msgFetchImage(a.ctx, nil, pt.URL, ""); err == nil && strings.HasPrefix(pt.URL, "data:") {
-			content = string(b)
+			fullContent = string(b)
+			readable = true
 		}
 		// A pre's trailing newline opens no line.
-		content = strings.TrimSuffix(content, "\n")
+		content := strings.TrimSuffix(fullContent, "\n")
 		if r := []rune(content); len(r) > 500 {
 			content = string(r[:500]) + "..."
 		}
@@ -536,9 +538,22 @@ func (a *App) msgFilePart(c *ui.Context, p *theme.Palette, ts *threadState, m *a
 		}
 		ui.Column(key).Margin(6.5, 0, 0, 0).Padding(9.75).Radius(radiusXl).Border(1, p.Border).Background(p.Muted.Alpha(.3)).
 			MaxWidth(520).Children(func() {
-			ui.Row(c).Gap(6.5).AlignItems(ui.Center).Margin(0, 0, 6.5, 0).Children(func() {
+			hdr := ui.Row(c.Key("hdr")).Gap(6.5).AlignItems(ui.Center).Margin(0, 0, 6.5, 0).Radius(radiusSm).Padding(2, 4)
+			if readable {
+				hdr.Cursor(ui.CursorPointer).Tooltip(i18n.T("chat.endResource.reviewInSidebar", "Preview in sidebar"))
+				if hdr.Hovered() {
+					hdr.Background(rowHover(p))
+				}
+				if hdr.Clicked() {
+					a.artOpenInlineMarkdownTab(name, fullContent)
+				}
+			}
+			hdr.Children(func() {
 				ui.Icon(c, msgFileIcon("document")).Size(13, 13)
-				ui.Text(c, name).FontSize(textSm).LineHeight(lhSm).FontWeight(500)
+				ui.Text(c, name).FontSize(textSm).LineHeight(lhSm).FontWeight(500).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
+				if readable {
+					ui.Text(c, i18n.T("artifactsUi.openInSideTab", "Open in tab")).FontSize(textXs).LineHeight(lhXs).TextColor(p.Primary).Shrink(0)
+				}
 			})
 			// pre max-h-32 overflow-y-auto: as tall as its text up to 104,
 			// then it scrolls.
@@ -559,11 +574,23 @@ func (a *App) msgFilePart(c *ui.Context, p *theme.Palette, ts *threadState, m *a
 		card := ui.Row(key).Margin(6.5, 0, 0, 0).Padding(9.75).Gap(9.75).AlignItems(ui.Center).Radius(radiusXl).
 			Border(1, p.Border).MaxWidth(312)
 		bg := p.Muted.Alpha(.3)
-		if w4IsGalleryAttachment(pt.URL) {
+		inlineText := strings.HasPrefix(pt.URL, "data:") && (artIsMarkdown(name) || artPreviewKind(name) == artKindText)
+		switch {
+		case w4IsGalleryAttachment(pt.URL):
 			if a.w4AttachmentCard(pt.URL, card) { // w4_open.go
 				bg = p.Muted.Alpha(.6)
 			}
 			a.ux59DragAttachment(card, pt.URL) // ux59_dragout.go: into Finder / Explorer as the file
+		case inlineText:
+			card.Cursor(ui.CursorPointer).Tooltip(i18n.T("chat.endResource.reviewInSidebar", "Preview in sidebar"))
+			if card.Hovered() {
+				bg = p.Muted.Alpha(.6)
+			}
+			if card.Clicked() {
+				if b, err := msgFetchImage(a.ctx, nil, pt.URL, ""); err == nil {
+					a.artOpenInlineMarkdownTab(name, string(b))
+				}
+			}
 		}
 		card.Background(bg).Transition(colorFade(hoverDuration)).Children(func() {
 			ui.Box(c).Padding(6.5).Radius(3.25).Background(p.Background.Alpha(.5)).Children(func() {

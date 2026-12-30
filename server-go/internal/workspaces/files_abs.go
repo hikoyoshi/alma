@@ -39,11 +39,14 @@ func absPath(q url.Values) (p string, abs, ok bool) {
 	if rep || p == "" {
 		return "", false, true
 	}
+	if runtime.GOOS == "windows" && len(p) >= 3 && p[0] == '/' && ((p[1] >= 'A' && p[1] <= 'Z') || (p[1] >= 'a' && p[1] <= 'z')) && p[2] == ':' {
+		p = p[1:]
+	}
 	if filepath.IsAbs(p) {
 		return p, true, true
 	}
 	if runtime.GOOS == "windows" {
-		return "", false, false
+		return p, false, true
 	}
 	return p, false, true
 }

@@ -262,6 +262,12 @@ func (a *App) pmContent(c *ui.Context, p *theme.Palette, open, retro bool) {
 			a.palRun(it.hook, label)
 		}
 	}
+	if !webBuild {
+		if label := i18n.T("artifactsUi.openMarkdownFile", "Open Markdown File"); item(artFIFileText, label) {
+			done()
+			a.artPickMarkdownFiles()
+		}
+	}
 	// Settings: its Cog turns 90° (transition-transform duration-300
 	// ease-out) for the 300ms after the click.
 	now := c.Now()

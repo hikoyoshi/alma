@@ -66,6 +66,9 @@ type artFilesState struct {
 
 	view artFileView
 
+	openTabs  []artOpenTab
+	tabScroll ui.ScrollState
+
 	wrap       bool
 	wrapLoaded bool
 	mdCode     bool     // the markdown's Code side of Preview | Code
@@ -109,6 +112,7 @@ type artFileView struct {
 	seq       int
 	loading   bool
 	missing   bool
+	inline    bool // in-memory content (e.g. data: Markdown attachment)
 	err       string
 	content   *api.ArtFileContent
 	unlimited bool // previewing a large file anyway
@@ -133,7 +137,13 @@ func (v *artFileView) tooLarge() bool { return v.content != nil && v.content.Too
 
 func (st *artFilesState) bind(a *App, s *artState) {
 	st.remember(s)
-	*st = artFilesState{pending: st.pending, wrap: st.wrap, wrapLoaded: st.wrapLoaded}
+	var keepTabs []artOpenTab
+	for _, t := range st.openTabs {
+		if t.inline || c1ArtIsAbs(t.path) {
+			keepTabs = append(keepTabs, t)
+		}
+	}
+	*st = artFilesState{pending: st.pending, openTabs: keepTabs, wrap: st.wrap, wrapLoaded: st.wrapLoaded}
 	st.expanded = map[string]bool{}
 	// The folders left open in this workspace open again (T3Code #35067).
 	for k, v := range s.filesMem[s.wsPath] {
@@ -328,6 +338,7 @@ func (a *App) artSelectFile(s *artState, path string) {
 		st.editing, st.saveErr = false, ""
 	}
 	st.selected = path
+	a.artEnsureOpenTab(s, path)
 	if st.view.path == path && !st.view.missing {
 		return
 	}
@@ -339,6 +350,9 @@ func (a *App) artSelectFile(s *artState, path string) {
 func (a *App) artLoadFile(s *artState, path string, unlimited bool) {
 	st := &s.files
 	v := &st.view
+	if v.inline && v.path == path && v.content != nil {
+		return
+	}
 	v.seq++
 	seq := v.seq
 	if v.path != path {
@@ -531,6 +545,9 @@ func artNotFound(err error) bool {
 // artCloseFile is the preview's X.
 func (a *App) artCloseFile(s *artState) {
 	st := &s.files
+	if st.view.path != "" {
+		st.removeOpenTab(st.view.path)
+	}
 	st.view.seq++
 	st.view = artFileView{seq: st.view.seq}
 	st.selected = ""
@@ -548,7 +565,7 @@ func (a *App) artRevealPath(s *artState, path string) {
 	}
 	st.selected = path
 	st.reveal = path
-	if s.explorerCollapsed {
+	if s.explorerCollapsed && s.wsID != "" {
 		s.explorerCollapsed = false
 	}
 }
@@ -570,7 +587,9 @@ func (a *App) artOpenPending(s *artState) {
 	}
 	// may climb out of it ("../../x.md"), which the workspace route refuses.
 	p := c1ArtDockPath(raw, s.wsPath)
-	a.artRevealPath(s, p)
+	if !extNoWS {
+		a.artRevealPath(s, p)
+	}
 	if n := artFindNode(st.tree, p); n != nil && n.Type == "directory" {
 		st.expanded[p] = true
 		return
@@ -582,6 +601,7 @@ func (a *App) artOpenPending(s *artState) {
 		// watcher, and after the AI changed it and took the change back
 		// its link still showed the version first read (Discord: 南京最清纯).
 		st.selected = p
+		a.artEnsureOpenTab(s, p)
 		a.artLoadFile(s, p, false)
 		return
 	}
