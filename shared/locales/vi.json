@@ -1622,7 +1622,20 @@
                 "enable": "Bật phân tích ẩn danh",
                 "enableDesc": "Gửi dữ liệu sử dụng ẩn danh để giúp cải thiện Alma. Không thu thập dữ liệu cá nhân hay nội dung cuộc trò chuyện. Tắt để ngừng toàn bộ telemetry."
             },
-            "autoResumeUsageLimit": "Tự động tiếp tục sau khi hết giới hạn sử dụng"
+            "autoResumeUsageLimit": "Tự động tiếp tục sau khi hết giới hạn sử dụng",
+            "agentAccounts": "Tài khoản tác nhân",
+            "addAccount": "Thêm tài khoản…",
+            "addAccountTitle": "Thêm tài khoản",
+            "renameAccount": "Đổi tên tài khoản",
+            "removeAccount": "Gỡ tài khoản",
+            "removeAccountTitle": "Gỡ {{name}}?",
+            "removeAccountDescription": "Thư mục vẫn ở lại trên máy tính, cùng thông tin đăng nhập và các cuộc trò chuyện.",
+            "accountSignsIn": "Đăng nhập ở cuộc trò chuyện đầu tiên",
+            "accountNamePlaceholder": "Công việc",
+            "accountsFound": "Đã đăng nhập trên máy tính này",
+            "accountDir": "Thư mục",
+            "accountTaken": "Thư mục đó đã thuộc về một tài khoản khác.",
+            "accountFolder": "Không dùng được thư mục đó. Hãy nhập đường dẫn đầy đủ của một thư mục dành riêng cho tài khoản này."
         },
         "toolModel": {
             "title": "Mô hình công cụ",
@@ -1665,7 +1678,8 @@
             "thinkingLeast": "Ít nhất",
             "thinkingMedium": "Trung bình",
             "thinkingHigh": "Cao",
-            "thinkingModel": "Mặc định mô hình"
+            "thinkingModel": "Mặc định mô hình",
+            "automatic": "Tự động chọn"
         },
         "visionModel": {
             "title": "Mô hình thị giác",
@@ -2015,6 +2029,11 @@
             "skillModel": {
                 "title": "Mô hình chọn kỹ năng",
                 "desc": "Chọn kỹ năng cho từng tin nhắn"
+            },
+            "agentFollowUpBehavior": {
+                "title": "Nhấn Enter khi tác nhân đang làm việc",
+                "agent": "Chuyển cho tác nhân",
+                "stop": "Dừng lại rồi gửi"
             }
         },
         "ui": {
@@ -4078,7 +4097,20 @@
             "snapshotIgnoreModeDesc": "Cách Alma bỏ qua .alma-snapshots trong kho Git khi tạo snapshot",
             "snapshotIgnoreExclude": "Loại trừ cục bộ (.git/info/exclude)",
             "snapshotIgnoreGitignore": "Tệp .gitignore của kho",
-            "snapshotIgnoreOff": "Không sửa tệp bỏ qua của Git"
+            "snapshotIgnoreOff": "Không sửa tệp bỏ qua của Git",
+            "defaultRemote": "Remote Git mặc định",
+            "defaultRemoteDesc": "Alma tự chọn remote nếu bạn để trống hoặc kho không có remote này.",
+            "defaultBaseBranch": "Nhánh gốc mặc định",
+            "defaultBaseBranchDesc": "Nhánh gốc riêng của dự án được ưu tiên. Nhập HEAD để dùng bản đang checkout của dự án.",
+            "branchPrefix": "Tiền tố nhánh",
+            "branchPrefixDesc": "Chỉ áp dụng cho tên nhánh do Alma tạo.",
+            "pushAfterCommit": "Push sau khi commit",
+            "pushAfterCommitDesc": "Tự động push nhánh hiện tại sau khi commit trong bảng Git trên máy tính hoặc web. Không bao giờ force push.",
+            "commitInstructions": "Hướng dẫn viết thông điệp commit",
+            "commitInstructionsDesc": "Yêu cầu thêm cho thông điệp commit do AI tạo. Tối đa 4.000 ký tự.",
+            "instructionsTooLong": "Chưa lưu. Hãy rút ngắn hướng dẫn còn tối đa 4.000 ký tự.",
+            "invalidName": "Chưa lưu. Hãy dùng tên Git hợp lệ, tối đa 100 byte.",
+            "invalidPrefix": "Chưa lưu. Hãy dùng tiền tố nhánh hợp lệ, tối đa 99 byte."
         },
         "reset": {
             "toDefault": "Đặt lại về mặc định",
@@ -4286,7 +4318,9 @@
             "piThinking": "Mức suy luận Pi:",
             "piSetupManagedBadge": "Do Manty quản lý",
             "piSetupCliMissing": "Pi CLI (@mariozechner/pi-coding-agent) chưa được cài đặt. Cài đặt vào thư mục cục bộ của Manty ngay bây giờ? (Không cần thay đổi PATH hay khởi động lại.)",
-            "piSetupAutoNote": "Manty cũng sẽ tự động cài đặt khi bạn gửi tin nhắn đầu tiên."
+            "piSetupAutoNote": "Manty cũng sẽ tự động cài đặt khi bạn gửi tin nhắn đầu tiên.",
+            "unanswered": "Máy chủ của Alma hiện không phản hồi cho bot và phòng. Hãy khởi động lại Alma; nếu vẫn không được, hãy cài lại phiên bản mới nhất.",
+            "tryAgain": "Thử lại"
         },
         "google": {
             "heading": "Personal Google Services",

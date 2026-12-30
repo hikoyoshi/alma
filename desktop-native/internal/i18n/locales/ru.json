@@ -2238,7 +2238,8 @@
             "cookieImportError": "Не удалось импортировать cookie",
             "cookieImportEmpty": "В буфере обмена нет cookie. Сначала скопируйте их из Cookie-Editor.",
             "cookieClearSuccess": "Очищено cookie: {{count}}",
-            "cookieClearError": "Не удалось очистить cookie"
+            "cookieClearError": "Не удалось очистить cookie",
+            "proxy": "Прокси для поиска"
         },
         "mobileRelay": {
             "title": "Удалённый доступ",
@@ -3190,7 +3191,12 @@
             "unavailable": "Настроенная модель сейчас недоступна:",
             "description": "Модель, которую использует скилл генерации изображений (alma image generate / edit) — у Gemini и совместимых с OpenAI провайдеров (GPT Image, DALL·E…). Генерирует то, что выбрано здесь, если только в запросе не указана другая модель. «Авто» — Alma выберет из включённых вами моделей.",
             "aspectRatio": "Соотношение сторон",
-            "aspectRatioDescription": "Форма изображений по умолчанию. Можно менять и в поле ввода."
+            "aspectRatioDescription": "Форма изображений по умолчанию. Можно менять и в поле ввода.",
+            "addModelFailed": "Не удалось добавить модель.",
+            "customEndpoint": "Свой адрес…",
+            "customKey": "API-ключ",
+            "customModel": "ID модели",
+            "customAdd": "Добавить"
         },
         "translateTo": {
             "title": "Переводить на",
@@ -3458,7 +3464,9 @@
             "regionChina": "Китай",
             "regionSingapore": "Сингапур",
             "regionEurope": "Европа",
-            "regionUnitedStates": "США"
+            "regionUnitedStates": "США",
+            "openaiCompatible": "Совместимый с OpenAI",
+            "baseUrl": "Базовый URL"
         },
         "chatUi": {
             "enableStreamingSoundEffects": "Включить звуки при потоковом ответе",

@@ -1524,7 +1524,10 @@
                 "timePicker": "顯示時間選擇器"
             },
             "durabilitySwitch": "點選切換",
-            "updateFailed": "無法更新記憶"
+            "updateFailed": "無法更新記憶",
+            "extractFailed": "記憶提取失敗",
+            "extractStoodIn": "記憶工具模型無法使用，這次改用了 {{model}}",
+            "extractFailedReason": "{{model}}：{{error}}"
         },
         "prompts": {
             "title": "快速提示",
@@ -1610,7 +1613,24 @@
                 "enable": "啟用匿名分析",
                 "enableDesc": "傳送匿名使用資料以幫助改進 Alma。不會收集任何個人資料或對話內容。關閉後將停止所有遙測上報。"
             },
-            "autoResumeUsageLimit": "觸發限流後自動延後並恢復"
+            "autoResumeUsageLimit": "觸發限流後自動延後並恢復",
+            "updateAgent": "更新",
+            "updateAgents": "全部更新",
+            "agentQueued": "等待中",
+            "agentUpdating": "更新中",
+            "agentAccounts": "Agent 帳號",
+            "addAccount": "新增帳號…",
+            "addAccountTitle": "新增帳號",
+            "renameAccount": "重新命名帳號",
+            "removeAccount": "移除帳號",
+            "removeAccountTitle": "移除「{{name}}」？",
+            "removeAccountDescription": "它的資料夾會留在電腦上，登入狀態和對話都還在。",
+            "accountSignsIn": "首次對話時登入",
+            "accountNamePlaceholder": "工作",
+            "accountsFound": "這台電腦上已登入的",
+            "accountDir": "資料夾",
+            "accountTaken": "這個資料夾已經屬於另一個帳號。",
+            "accountFolder": "這個資料夾不能用。請填寫一個只給這個帳號使用的資料夾的完整路徑。"
         },
         "toolModel": {
             "title": "工具模型",
@@ -1653,7 +1673,8 @@
             "thinkingLeast": "最低",
             "thinkingMedium": "中",
             "thinkingHigh": "高",
-            "thinkingModel": "模型預設"
+            "thinkingModel": "模型預設",
+            "automatic": "自動選擇"
         },
         "visionModel": {
             "title": "視覺模型",
@@ -1998,6 +2019,16 @@
             "skillModel": {
                 "title": "技能模型",
                 "desc": "為每則訊息挑選技能"
+            },
+            "agentFollowUpBehavior": {
+                "title": "Agent 工作時按 Enter",
+                "agent": "交給 Agent",
+                "stop": "先停止再傳送"
+            },
+            "fallbackModels": {
+                "title": "備用模型",
+                "desc": "模型無法回答時，依序換下一個接著回答",
+                "add": "新增模型"
             }
         },
         "ui": {
@@ -2302,8 +2333,16 @@
                 "hintSlowAnswer": "中繼自己要 {{ms}} 才回應：看看伺服器的 CPU、記憶體，或者前面掛的代理。",
                 "hintOld": "中繼版本是 {{version}}。1.5 起電腦網路短暫斷開時手機不會跟著斷，建議升級中繼。",
                 "hintSlowTunnel": "電腦發給中繼再回來要 {{ms}}。如果比上面的連線時間長很多，說明中繼那條線路被佔滿了，通常是頻寬不夠。",
-                "hintBandwidth": "各段都很快。如果看圖、遠端桌面還是慢，多半卡在中繼的頻寬上，換成按流量計費、峰值更高的頻寬最有效。"
-            }
+                "hintBandwidth": "各段都很快。如果看圖、遠端桌面還是慢，多半卡在中繼的頻寬上，換成按流量計費、峰值更高的頻寬最有效。",
+                "push": "手機通知",
+                "pushMissing": "這個中繼沒有推送金鑰，無法向手機傳送通知。官方版 Alma App 只能透過 Alma 官方中繼收到通知。",
+                "turn": "TURN（遠端螢幕）",
+                "turnMissing": "這個中繼沒有提供 TURN 伺服器。在手機無法直接連到這台電腦的網路下，遠端螢幕可能連不上。",
+                "ready": "可用",
+                "notSetUp": "未設定",
+                "failed": "失敗"
+            },
+            "removeKey": "移除"
         },
         "permissions": {
             "title": "權限",
@@ -4053,7 +4092,20 @@
             "snapshotIgnoreModeDesc": "建立快照時，Alma 如何在 Git 儲存庫中忽略 .alma-snapshots 目錄",
             "snapshotIgnoreExclude": "本機排除（.git/info/exclude）",
             "snapshotIgnoreGitignore": "儲存庫 .gitignore",
-            "snapshotIgnoreOff": "不自動修改任何忽略檔案"
+            "snapshotIgnoreOff": "不自動修改任何忽略檔案",
+            "defaultRemote": "預設 Git 遠端",
+            "defaultRemoteDesc": "留空或專案中沒有這個遠端時，Alma 會自動選擇。",
+            "defaultBaseBranch": "預設基礎分支",
+            "defaultBaseBranchDesc": "專案單獨設定的基礎分支優先。填寫 HEAD 會使用專案目前簽出的版本。",
+            "branchPrefix": "分支前綴",
+            "branchPrefixDesc": "只用於 Alma 自動產生的分支名稱。",
+            "pushAfterCommit": "提交後自動推送",
+            "pushAfterCommitDesc": "在桌面版或網頁版的 Git 面板提交後，自動推送目前分支，不會強制推送。",
+            "commitInstructions": "提交資訊生成指令",
+            "commitInstructionsDesc": "AI 生成提交資訊時遵循的額外要求，最多 4,000 個字元。",
+            "instructionsTooLong": "未儲存。請將指令縮短到 4,000 個字元以內。",
+            "invalidName": "未儲存。請輸入有效的 Git 名稱，最多 100 位元組。",
+            "invalidPrefix": "未儲存。請輸入有效的分支前綴，最多 99 位元組。"
         },
         "reset": {
             "toDefault": "恢復預設值",
@@ -4362,7 +4414,14 @@
                 "people": "人物",
                 "noResults": "沒有找到。"
             },
-            "piThinking": "Pi 思考強度："
+            "piThinking": "Pi 思考強度：",
+            "unanswered": "Alma 的伺服器目前不回應機器人和房間的請求。請重啟 Alma；如果還是不行，請重新安裝最新版本。",
+            "tryAgain": "重試",
+            "userTitle": "聊天對象（USER.md）",
+            "userPlaceholder": "對方的名字、怎麼稱呼…留空就用你自己的資料。",
+            "msgSavedUser": "已儲存 USER.md",
+            "avatarPicture": "圖片",
+            "pictureUnreadable": "無法讀取這張圖片，請使用 PNG、JPEG、WebP 或 GIF。"
         },
         "nav": {
             "assistant": "個人助理",

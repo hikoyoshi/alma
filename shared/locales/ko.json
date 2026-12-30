@@ -3115,7 +3115,7 @@
             "model": "모델",
             "auto": "자동",
             "modelAuto": "자동으로 두면 채팅의 모델을 사용하고, 없으면 기본 모델을 사용해요",
-            "reasoningEffort": "Reasoning Effort",
+            "reasoningEffort": "추론 강도",
             "reasoningEffortAuto": "자동으로 두면 채팅의 thinking 깊이를 사용하고, 없으면 기본값을 사용해요",
             "mcp": "MCP 서버"
         },

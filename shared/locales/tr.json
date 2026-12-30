@@ -2030,6 +2030,11 @@
             "skillModel": {
                 "title": "Skill Modeli",
                 "desc": "Her mesaj için skill'leri seçer"
+            },
+            "agentFollowUpBehavior": {
+                "title": "Ajan çalışırken Enter",
+                "agent": "Ajana ilet",
+                "stop": "Durdur, sonra gönder"
             }
         },
         "ui": {
@@ -4093,7 +4098,20 @@
             "snapshotIgnoreModeDesc": "Alma'nın Git depolarında .alma-snapshots'ı nasıl yoksayacağı",
             "snapshotIgnoreExclude": "Yerel hariç tutma (.git/info/exclude)",
             "snapshotIgnoreGitignore": "Depo .gitignore",
-            "snapshotIgnoreOff": "Git yoksayma dosyalarını değiştirme"
+            "snapshotIgnoreOff": "Git yoksayma dosyalarını değiştirme",
+            "defaultRemote": "Varsayılan Git uzak deposu",
+            "defaultRemoteDesc": "Boş bırakırsanız veya depoda bu uzak depo yoksa Alma birini kendisi seçer.",
+            "defaultBaseBranch": "Varsayılan temel dal",
+            "defaultBaseBranchDesc": "Projenin kendi temel dalı önceliklidir. Projede o an açık olan sürüm için HEAD yazın.",
+            "branchPrefix": "Dal öneki",
+            "branchPrefixDesc": "Yalnızca Alma'nın oluşturduğu dal adlarına uygulanır.",
+            "pushAfterCommit": "Commit'ten sonra gönder",
+            "pushAfterCommitDesc": "Masaüstü veya web Git panelindeki commit'ten sonra geçerli dalı otomatik gönderir. Asla zorla göndermez.",
+            "commitInstructions": "Commit iletisi talimatları",
+            "commitInstructionsDesc": "AI ile oluşturulan commit iletileri için ek talimatlar. En fazla 4.000 karakter.",
+            "instructionsTooLong": "Kaydedilmedi. Talimatları en fazla 4.000 karaktere kısaltın.",
+            "invalidName": "Kaydedilmedi. En fazla 100 baytlık geçerli bir Git adı kullanın.",
+            "invalidPrefix": "Kaydedilmedi. En fazla 99 baytlık geçerli bir dal öneki kullanın."
         },
         "reset": {
             "toDefault": "Varsayılana sıfırla",
